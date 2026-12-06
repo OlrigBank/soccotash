@@ -75,6 +75,7 @@ if (propertyId && !fixedProperty) {
       <label class="compact-booking-field compact-booking-field--property" for={`${idPrefix}-property`}>
         <span>Stay arrangement</span>
         <select id={`${idPrefix}-property`} name="propertyId" required>
+          <option value="">Choose a stay arrangement</option>
           {properties.map((property) => (
             <option value={property.id} data-minimum-nights={property.minimumNights}>{property.name}</option>
           ))}
@@ -94,11 +95,11 @@ if (propertyId && !fixedProperty) {
       <>
         <label class="compact-booking-field" for={`${idPrefix}-arrival`}>
           <span>Arrival</span>
-          <input id={`${idPrefix}-arrival`} name="arrival" type="date" required aria-controls={`${idPrefix}-calendar`} aria-expanded="false" />
+          <input id={`${idPrefix}-arrival`} name="arrival" type="date" required aria-controls={`${idPrefix}-calendar`} />
         </label>
         <label class="compact-booking-field" for={`${idPrefix}-departure`}>
           <span>Departure</span>
-          <input id={`${idPrefix}-departure`} name="departure" type="date" required aria-controls={`${idPrefix}-calendar`} aria-expanded="false" />
+          <input id={`${idPrefix}-departure`} name="departure" type="date" required aria-controls={`${idPrefix}-calendar`} />
         </label>
       </>
     )}
@@ -315,8 +316,6 @@ if (propertyId && !fixedProperty) {
 
     const setCalendarOpen = (open: boolean) => {
       panel.classList.toggle('compact-booking-panel--calendar-open', open);
-      arrival.setAttribute('aria-expanded', String(open));
-      departure.setAttribute('aria-expanded', String(open));
       dateTrigger?.setAttribute('aria-expanded', String(open));
     };
 

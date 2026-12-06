@@ -454,6 +454,97 @@ content:
     - name: logo
       label: Logo / default image
       type: image
+  - name: contact-page
+    label: Contact page
+    type: file
+    path: site/src/content/pages/contact.md
+    format: yaml-frontmatter
+    fields:
+    - name: slug
+      label: URL slug
+      type: string
+      required: true
+      pattern: ^contact$
+    - name: title
+      label: Title
+      type: string
+      required: true
+    - name: description
+      label: Meta description
+      type: text
+    - name: heroTitle
+      label: Heading
+      type: string
+    - name: heroText
+      label: Introduction
+      type: text
+    - name: body
+      label: Enquiry guidance
+      type: rich-text
+  - name: public-footer
+    label: Public-page footer
+    type: file
+    path: site/src/data/settings/public-footer.yml
+    format: yaml
+    fields:
+    - name: eyebrow
+      label: Eyebrow
+      type: string
+      required: true
+    - name: heading
+      label: Heading
+      type: string
+      required: true
+    - name: paragraph
+      label: Main paragraph
+      type: text
+      required: true
+    - name: requestLabel
+      label: Request link label
+      type: string
+      required: true
+    - name: requestFollowingText
+      label: Text following request link
+      type: text
+      required: true
+    - name: contactHeading
+      label: Contact heading
+      type: string
+      required: true
+    - name: telephoneLabel
+      label: Telephone label
+      type: string
+      required: true
+    - name: whatsappLabel
+      label: WhatsApp label
+      type: string
+      required: true
+    - name: emailLabel
+      label: Email label
+      type: string
+      required: true
+    - name: navigationLabel
+      label: Navigation accessible name
+      type: string
+      required: true
+    - name: copyrightText
+      label: Copyright wording (year is automatic)
+      type: string
+      required: true
+    - name: navigation
+      label: Footer menu
+      type: object
+      list: true
+      fields:
+      - name: label
+        label: Link text
+        type: string
+        required: true
+      - name: href
+        label: Destination
+        type: string
+        required: true
+        pattern: '^(?!//)(/[^\s\\]*|https://[^\s\\]+)$'
   - name: contact-settings
     label: Contact details
     type: file

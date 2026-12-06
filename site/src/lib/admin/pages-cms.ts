@@ -14,6 +14,18 @@ export type PagesCmsSection = {
 
 export const PAGES_CMS_SECTIONS: PagesCmsSection[] = [
   {
+    title: 'Public-page footer',
+    description: 'Edit the shared booking message, contact labels and footer menu. Edit telephone numbers and email under Contact details.',
+    buttonLabel: 'Open Public-page footer',
+    href: `${branchUrl}/file/public-footer`,
+  },
+  {
+    title: 'Contact page',
+    description: 'Edit the Contact page heading, introduction and enquiry guidance.',
+    buttonLabel: 'Open Contact page',
+    href: `${branchUrl}/file/contact-page`,
+  },
+  {
     title: 'Welcome page and poster',
     description: 'Edit the guest welcome topics, logo and shared printable poster. Retire old topics to preserve printed QR codes.',
     buttonLabel: 'Open Welcome page and poster',

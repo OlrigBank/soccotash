@@ -4,7 +4,7 @@ const expectedVisibleReviews = (width: number) => width >= 1000 ? 3 : width >= 5
 
 const publicRoutes = [
   { path: '/', heading: 'A Victorian holiday home and cottage in Kendal', status: 200 },
-  { path: '/listings/', heading: 'Holiday accommodation at Olrig Bank', status: 200 },
+  { path: '/listings/', heading: 'Ways to stay at Olrig Bank', status: 200 },
   { path: '/listings/olrig-bank/', heading: 'Large group and family holiday house in Kendal', status: 200 },
   { path: '/local-guide/', heading: 'Local guide', status: 200 },
   { path: '/book/', heading: 'Request a stay', status: 200 },
@@ -49,7 +49,7 @@ test('retains keyboard-visible focus and moves from discovery into booking', asy
   await skipLink.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
 
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Check availability' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Request a stay', exact: true }).click();
   await expect(page).toHaveURL(/\/book\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Request a stay' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Booking request progress' })).toBeVisible();

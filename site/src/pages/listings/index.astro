@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ListingCard from '../../components/ListingCard.astro';
+import CompactBookingPanel from '../../components/CompactBookingPanel.astro';
 
 const listings = (await getCollection('listings')).sort((a, b) => {
   const featuredDifference = Number(b.data.featured) - Number(a.data.featured);
@@ -9,13 +10,28 @@ const listings = (await getCollection('listings')).sort((a, b) => {
 });
 ---
 
-<BaseLayout title="Holiday accommodation in Kendal" description="Compare Olrig Bank, Olrig Bank Max and Cottage at Olrig Bank." showSidebar={false} pageClass="public-content-page">
+<BaseLayout title="Ways to stay at Olrig Bank" description="Compare Olrig Bank, Olrig Bank Max and Cottage at Olrig Bank." showSidebar={false} hasBookingPanel={true} pageClass="public-content-page">
   <section class="hero">
-    <h1>Holiday accommodation at Olrig Bank</h1>
-    <p>Compare Olrig Bank, Olrig Bank Max and Cottage at Olrig Bank.</p>
+    <h1>Ways to stay at Olrig Bank</h1>
+    <p>Olrig Bank is a single Victorian property, with three predefined ways to book your stay. The differences are explained below. If you need something different, you can also request a bespoke stay.</p>
   </section>
 
-  <div class="grid">
-    {listings.map((entry) => <ListingCard entry={entry} />)}
+  <section aria-labelledby="stay-options-heading">
+    <h2 id="stay-options-heading" class="sr-only">Ways to book your stay</h2>
+    <div class="grid">
+      {listings.map((entry) => <ListingCard entry={entry} />)}
+    </div>
+  </section>
+
+  <div class="listings-booking">
+    <CompactBookingPanel source="public" heading="Check availability" idPrefix="listings-booking" />
   </div>
 </BaseLayout>
+
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .listings-booking { margin-top: 2rem; }
+  @media (min-width: 700px) {
+    .listings-booking :global(.compact-booking-form) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
