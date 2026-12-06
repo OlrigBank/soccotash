@@ -144,3 +144,24 @@ PUBLIC_EXPERIENCE_REGRESSION_BASE_URL=http://127.0.0.1:8117 npx playwright test 
 Merge through the feature PR into development. No production data changes are
 needed. Rebuild/redeploy the application to publish the templates and content.
 CMS changes made later must follow the same content publication process.
+
+## PR #194 regression follow-up
+
+The full CI suite exposed stale expectations beyond the focused feature tests:
+old listings heading/footer link text, the former mobile-only listings panel,
+legacy Quick Check labels, and an assumption that Welcome was the first CMS
+editor. Tests now select the Welcome editor by identity, distinguish the
+in-flow listings form from generic mobile panels, and open the homepage's
+collapsed availability disclosure before interacting on phones.
+
+The welcome guidance still links to /contact/#contact-jenna. That permanent
+fragment now targets the moved footer contact list, preserving existing links.
+Chrome inspection confirmed exactly one matching target containing the current
+telephone, WhatsApp and email details.
+
+Follow-up validation: lifecycle and dedicated Welcome unit commands passed;
+build and Astro check passed (zero errors/warnings, four existing hints). The
+full public suite passed 335 scenarios and skipped five, exposing four phone
+cases in the two navigation tests. After correcting their disclosure handling,
+all eight viewport variants of those two tests passed on rerun. No cases were
+removed or disabled to resolve failures.

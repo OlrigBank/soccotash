@@ -127,7 +127,7 @@ function isCurrent(href: string) {
             <h2>{footer.heading}</h2>
             <p>{footer.paragraph}</p>
             <p><a class="footer-request-link" href={footerBookingHref} aria-label={footerProperty ? `${footer.requestLabel} — ${footerProperty.name}` : undefined}>{footer.requestLabel}</a> {footer.requestFollowingText}</p>
-            <div class="footer-contact">
+            <div class="footer-contact" id="contact-jenna">
               <h3>{footer.contactHeading}</h3>
               <a href={`tel:${contact.phone.replace(/[^+\d]/g, '')}`}>{footer.telephoneLabel}: {contact.phone}</a>
               <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`}>{footer.whatsappLabel}: {contact.whatsapp}</a>
