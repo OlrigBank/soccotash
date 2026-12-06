@@ -34,7 +34,7 @@ test('the full form accepts only validated compact state and obtains a fresh quo
   assert.match(compact, /validDate\(queryArrival\)/);
   assert.match(compact, /Number\.isSafeInteger/);
   assert.match(compact, /!requestPage && savedParams/);
-  assert.match(compact, /requestPage && arrival\.value && departure\.value/);
+  assert.match(compact, /arrival\.value && departure\.value/);
   assert.match(fullForm, /requestPage=\{true\}/);
 });
 

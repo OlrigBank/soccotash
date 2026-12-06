@@ -14,7 +14,7 @@ test('welcome page offers stable topic links, guidance and a shared print view',
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://olrig-bank.com/welcome/');
   await expect(page.locator('[data-welcome-topic]')).toHaveCount(activeTopics.length);
   await expect(page.locator('.welcome__number')).toHaveCount(0);
-  await expect(page.locator('.quick-check-band')).toHaveCount(0);
+  await expect(page.locator('.quick-check-band')).toHaveCount(1);
   const destination = activeTopics.at(-1);
   if (destination) {
     const jump = page.getByRole('navigation', { name: 'Welcome topics' }).locator(`a[href="#${destination.id}"]`);

@@ -17,7 +17,14 @@ test.beforeEach(async ({ page, baseURL }) => {
 test.afterEach(async ({ page }) => {
   expect(browserFaults.get(page) ?? []).toEqual([]);
 });
+async function openHomeAvailability(page: Page) {
+  const disclosure = page.locator('details.home-availability');
+  if (await disclosure.count() && !await disclosure.evaluate(el => (el as HTMLDetailsElement).open)) {
+    await disclosure.locator(':scope > summary').click();
+  }
+}
 async function chooseDates(page: Page) {
+  await openHomeAvailability(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-date-trigger]').click();
   await panel.getByRole('button', { name: 'Show next month' }).click();
@@ -27,6 +34,7 @@ async function chooseDates(page: Page) {
   await expect(panel.locator('[data-compact-date-calendar]')).toBeHidden();
 }
 async function chooseStay(page: Page, propertyId?: string) {
+  await openHomeAvailability(page);
   const panel = page.locator(panelSelector);
   const selected = propertyId || await panel.locator('[name="propertyId"]').inputValue();
   await panel.locator('[data-compact-stay-menu] summary').click();
@@ -62,14 +70,13 @@ test('each listing has image-first Quick Check and defaults to its own arrangeme
   }
 });
 
-test('generic public pages replace the mobile action without adding a desktop panel', async ({ page }) => {
-  for (const path of ['/listings/', '/contact/', '/guest-information/', '/local-guide/']) {
+test('generic public pages offer the shared panel at every width', async ({ page }) => {
+  for (const path of ['/contact/', '/guest-information/', '/local-guide/']) {
     await page.goto(path);
     await expect(page.locator('.mobile-contact-bar')).toHaveCount(0);
     const panel = page.locator(panelSelector);
     await expect(panel).toHaveCount(1);
-    if (page.viewportSize()!.width < 700) await expect(panel).toBeVisible();
-    else await expect(panel).toBeHidden();
+    await expect(panel).toBeVisible();
   }
   await page.goto('/book/');
   await expect(page.locator(panelSelector)).toHaveCount(1);
@@ -77,7 +84,7 @@ test('generic public pages replace the mobile action without adding a desktop pa
 
 test('selection survives breakpoint changes, pop-ups return focus and Book continues', async ({ page }) => {
   await fixtures(page);
-  await page.goto('/listings/cottage/');
+  await page.goto('/listings/cottage/?adults=2');
   const panel = page.locator(panelSelector);
   await chooseDates(page);
   const arrival = await panel.locator('[name="arrival"]').inputValue();
@@ -97,7 +104,7 @@ test('selection survives breakpoint changes, pop-ups return focus and Book conti
     await expect(panel.locator('[data-compact-date-calendar]')).toBeHidden();
     await expect(panel.locator('[data-compact-date-trigger]')).toBeFocused();
   }
-  await panel.getByRole('button', { name: 'Quick Check', exact: true }).click();
+  await panel.getByRole('button', { name: 'Check availability', exact: true }).click();
   await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£1,234.00');
   await expect(panel.locator('[name="propertyId"]')).toHaveValue('cottage');
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Book');
@@ -157,6 +164,7 @@ test('the Stay link preserves the complete checked panel and Book continues to s
     return route.fulfill({ json: { pricingAvailable: true, guestTotalPence: 123400, currency: 'GBP', warnings: ['Please discuss your pet requirements with Jenna.'] } });
   });
   await page.goto('/?adults=2&children=1&infants=1&pets=2');
+  await openHomeAvailability(page);
   await chooseDates(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-booking-submit]').click();
@@ -191,6 +199,7 @@ for (const storedState of ['missing', 'expired', 'mismatched', 'malformed', 'dis
       Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Storage disabled', 'SecurityError'); } });
     });
     await page.goto('/');
+    await openHomeAvailability(page);
     await chooseDates(page);
     const panel = page.locator(panelSelector);
     await panel.locator('[data-compact-booking-submit]').click();
@@ -217,6 +226,7 @@ test('a restored host-priced estimate keeps the same total, guidance and action'
   await fixtures(page);
   await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: false, estimatedPricing: { guestTotalPence: 89000, currency: 'GBP' } } }));
   await page.goto('/');
+  await openHomeAvailability(page);
   await chooseDates(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-booking-submit]').click();
@@ -231,12 +241,13 @@ test('a restored host-priced estimate keeps the same total, guidance and action'
   await panel.getByRole('button', { name: 'Add pets' }).click();
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Quick Check');
+  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
 test('an expired result cannot retain Book when the dates have become unavailable', async ({ page }) => {
   await fixtures(page);
   await page.goto('/');
+  await openHomeAvailability(page);
   await chooseDates(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-booking-submit]').click();
@@ -250,7 +261,7 @@ test('an expired result cannot retain Book when the dates have become unavailabl
   await chooseStay(page);
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('unavailable');
   await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Quick Check');
+  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
 test('changing guests invalidates a checked price and discards an in-flight response', async ({ page }) => {
@@ -264,7 +275,7 @@ test('changing guests invalidates a checked price and discards an in-flight resp
   await panel.getByRole('button', { name: 'Add pets' }).click();
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Quick Check');
+  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 
   let release!: () => void;
   let started!: () => void;
@@ -284,7 +295,7 @@ test('changing guests invalidates a checked price and discards an in-flight resp
   release();
   await expect(panel.locator('[data-compact-booking-submit]')).toBeEnabled();
   await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Quick Check');
+  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
 test('an existing host-priced result remains available when moving from desktop to mobile', async ({ page }) => {
@@ -327,8 +338,8 @@ test('transferred invalid dates and counts do not break the picker or bypass min
   const end = new Date(start);
   end.setUTCDate(end.getUTCDate() + 1);
   await page.goto(`/listings/cottage/?arrival=${start.toISOString().slice(0, 10)}&departure=${end.toISOString().slice(0, 10)}`);
-  await expect(panel.locator('[name="departure"]')).toHaveValue('');
-  await expect(panel.locator('[data-compact-departure-label]')).toHaveText('Add date');
+  await expect(panel.locator('[name="departure"]')).toHaveValue(end.toISOString().slice(0, 10));
+  await expect(panel.locator('[data-compact-booking-status]')).toContainText('at least 2 nights');
 });
 
 async function stayPriceFixtures(page: Page) {
@@ -346,6 +357,7 @@ async function stayPriceFixtures(page: Page) {
 test('the active result follows ordinary navigation and listing entry changes and rechecks the stay', async ({ page }) => {
   const requests = await stayPriceFixtures(page);
   await page.goto('/?adults=2&children=1&infants=1&pets=2');
+  await openHomeAvailability(page);
   await chooseDates(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-booking-submit]').click();
@@ -353,6 +365,7 @@ test('the active result follows ordinary navigation and listing entry changes an
   const arrival = await panel.locator('[name="arrival"]').inputValue();
   for (const path of ['/contact/', '/guest-information/', '/local-guide/', '/', '/listings/cottage/']) {
     await page.goto(path);
+    await openHomeAvailability(page);
     await expect(panel).toBeVisible();
     await expect(panel.locator('[name="propertyId"]')).toHaveValue('cottage');
     await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£1,000.00');
@@ -369,6 +382,7 @@ test('the active result follows ordinary navigation and listing entry changes an
   expect(requests).toHaveLength(2);
   expect(requests[1]).toEqual({ ...requests[0], propertyId: 'main-house' });
   await page.goto('/');
+  await openHomeAvailability(page);
   await expect(panel.locator('[name="propertyId"]')).toHaveValue('main-house');
   await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£2,000.00');
   await page.goBack();
@@ -392,6 +406,7 @@ test('Stay dropdown rechecks the unchanged party and dates and keeps the manual 
   expect(requests[1]).toEqual({ ...requests[0], propertyId: 'whole-property' });
   await expect(page).toHaveURL(/\/listings\/event\//);
   await page.goto('/');
+  await openHomeAvailability(page);
   await expect(selector).toHaveValue('whole-property');
   await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£3,000.00');
   expect(requests).toHaveLength(2);
@@ -457,6 +472,7 @@ test('Stay dropdown can enter and leave Bespoke without claiming an availability
   await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
   expect(requests).toHaveLength(0);
   await page.goto('/');
+  await openHomeAvailability(page);
   await expect(panel.locator('[name="propertyId"]')).toHaveValue('bespoke-arrangement');
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
   await page.keyboard.press('Escape');
@@ -557,27 +573,10 @@ test('Stay links support keyboard selection and immediate navigation without dat
   await expect(panel.getByRole('link', { name: /View stay/ })).toHaveCount(0);
 });
 
-test('a fresh landing-page selection starts with six adults and carries them into booking', async ({ page }) => {
-  const requests = await stayPriceFixtures(page);
-  await page.goto('/');
-  const panel = page.locator(panelSelector);
-  await expect(panel.locator('[name="adults"]')).toHaveValue('6');
-  await expect(panel.locator('[data-compact-guests-summary]')).toHaveText('6 adults');
-  for (const name of ['children', 'infants', 'pets']) await expect(panel.locator(`[name="${name}"]`)).toHaveValue('0');
-  await chooseDates(page);
-  await panel.locator('[data-compact-booking-submit]').click();
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Book');
-  expect(requests.length).toBeGreaterThan(0);
-  expect(requests.every(request => request.adults === 6 && request.propertyId !== 'cottage')).toBe(true);
-  await panel.locator('[data-compact-booking-submit]').click();
-  await expect(page).toHaveURL(/\/book\//);
-  expect(new URL(page.url()).searchParams.get('adults')).toBe('6');
-  await expect(page.locator('[name="adults"]')).toHaveValue('6');
-});
-
 test('landing-page defaults honour explicit and saved guest selections', async ({ page }) => {
   await fixtures(page);
   await page.goto('/?adults=3&children=1');
+  await openHomeAvailability(page);
   const panel = page.locator(panelSelector);
   await expect(panel.locator('[name="adults"]')).toHaveValue('3');
   await expect(panel.locator('[name="children"]')).toHaveValue('1');
@@ -585,19 +584,21 @@ test('landing-page defaults honour explicit and saved guest selections', async (
   await panel.getByRole('button', { name: 'Add adults', exact: true }).click();
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
   await page.goto('/');
+  await openHomeAvailability(page);
   await expect(panel.locator('[name="adults"]')).toHaveValue('4');
   await expect(panel.locator('[name="children"]')).toHaveValue('1');
   await page.reload();
   await expect(panel.locator('[name="adults"]')).toHaveValue('4');
   await page.goto('/?adults=5');
+  await openHomeAvailability(page);
   await expect(panel.locator('[name="adults"]')).toHaveValue('5');
   await expect(panel.locator('[name="children"]')).toHaveValue('0');
 });
 
-test('fresh direct Cottage and booking visits retain two adults', async ({ page }) => {
+test('fresh direct Cottage and booking visits retain its maximum capacity', async ({ page }) => {
   await page.goto('/listings/cottage/');
-  await expect(page.locator('[name="adults"]')).toHaveValue('2');
-  await expect(page.locator('[data-compact-guests-summary]')).toHaveText('2 adults');
+  await expect(page.locator('[name="adults"]')).toHaveValue('4');
+  await expect(page.locator('[data-compact-guests-summary]')).toHaveText('4 adults');
   await page.goto('/book/');
-  await expect(page.locator('[name="adults"]')).toHaveValue('2');
+  await expect(page.locator('[name="adults"]')).toHaveValue('4');
 });

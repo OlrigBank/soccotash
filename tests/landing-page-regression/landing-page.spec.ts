@@ -4,7 +4,7 @@ const expectedVisibleReviews = (width: number) => width >= 1000 ? 3 : width >= 5
 
 const publicRoutes = [
   { path: '/', heading: 'A Victorian holiday home and cottage in Kendal', status: 200 },
-  { path: '/listings/', heading: 'Holiday accommodation at Olrig Bank', status: 200 },
+  { path: '/listings/', heading: 'Ways to stay at Olrig Bank', status: 200 },
   { path: '/listings/olrig-bank/', heading: 'Large group and family holiday house in Kendal', status: 200 },
   { path: '/local-guide/', heading: 'Local guide', status: 200 },
   { path: '/book/', heading: 'Request a stay', status: 200 },
@@ -49,7 +49,7 @@ test('retains keyboard-visible focus and moves from discovery into booking', asy
   await skipLink.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
 
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Check availability' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Request a stay', exact: true }).click();
   await expect(page).toHaveURL(/\/book\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Request a stay' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Booking request progress' })).toBeVisible();
@@ -97,7 +97,6 @@ test('opens and closes availability controls without submitting', async ({ page 
   await page.goto('/');
   const width = testInfo.project.use.viewport?.width ?? 0;
   const panel = page.locator('[data-compact-booking-panel]');
-  if (width < 700) await page.locator('.home-availability > summary').click();
   const dateTrigger = panel.locator('[data-compact-date-trigger]');
   const calendar = panel.locator('[data-compact-date-calendar]');
 
@@ -105,7 +104,8 @@ test('opens and closes availability controls without submitting', async ({ page 
   await expect(calendar).toBeVisible();
   await expect(dateTrigger).toHaveAttribute('aria-expanded', 'true');
 
-  await expect(calendar).not.toHaveAttribute('role', 'dialog');
+  if (width < 700) await expect(calendar).toHaveAttribute('role', 'dialog');
+  else await expect(calendar).not.toHaveAttribute('role', 'dialog');
   await panel.getByRole('button', { name: 'Show next month' }).focus();
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();

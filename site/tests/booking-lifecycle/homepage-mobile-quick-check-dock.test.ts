@@ -13,8 +13,8 @@ test('the homepage uses one responsive Check availability booking band', async (
   ]);
 
   assert.doesNotMatch(layout, /homepage-mobile-booking|mobile-contact-bar--quick-check/);
-  assert.match(layout, /!hasBookingPanel[\s\S]*quick-check-band--mobile-only[\s\S]*<CompactBookingPanel/);
-  assert.match(homepage, /class="home-booking-band quick-check-band"[\s\S]*idPrefix="homepage-booking"[\s\S]*mobileDock=\{false\}/);
+  assert.match(layout, /!hasBookingPanel[\s\S]*quick-check-band[\s\S]*<CompactBookingPanel/);
+  assert.match(homepage, /class="home-booking-band quick-check-band"[\s\S]*idPrefix="homepage-booking"[\s\S]*mobileDock=\{true\}/);
   assert.match(layout, /@media \(max-width: 699px\)[\s\S]*\.quick-check-band[\s\S]*position: fixed[\s\S]*bottom: 0/);
   assert.match(component, /compact-booking-panel--mobile-dock/);
   assert.match(component, /grid-template-columns: minmax\(0, 1\.65fr\) minmax\(0, 0\.9fr\) minmax\(5\.25rem, 0\.8fr\)/);

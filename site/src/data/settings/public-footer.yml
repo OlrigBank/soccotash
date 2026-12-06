@@ -1,0 +1,24 @@
+eyebrow: Stay with us
+heading: Book direct
+paragraph: The best way to stay at Olrig Bank is by making a direct booking. It will always be the cheapest way to get a reservation, and we can provide a more flexible and personal service than we could ever offer through an intermediary platform.
+requestLabel: Request a stay
+requestFollowingText: or make contact in one of the ways given here.
+contactHeading: Contact Jenna
+telephoneLabel: Telephone
+whatsappLabel: WhatsApp
+emailLabel: Email
+navigationLabel: Footer navigation
+copyrightText: Olrig Bank, Kendal, Cumbria.
+navigation:
+  - label: Home
+    href: /
+  - label: Guest reviews
+    href: /#guest-reviews
+  - label: Ways to stay
+    href: /listings/
+  - label: Guest information
+    href: /guest-information/
+  - label: Local guide
+    href: /local-guide/
+  - label: Contact
+    href: /contact/

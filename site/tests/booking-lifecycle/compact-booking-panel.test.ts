@@ -38,7 +38,7 @@ test('compact booking panel exposes honest unavailable, host-priced, error and b
 
 test('compact booking results are invalidated when booking inputs change', async () => {
   const component = await readFile(componentUrl, 'utf8');
-  assert.match(component, /addEventListener\('input', clearResult\)/);
+  assert.match(component, /addEventListener\('input',[\s\S]*clearResult\(\)/);
   assert.match(component, /result\.replaceChildren\(\)/);
   assert.match(component, /if \(action\) action\.hidden = false/);
 });

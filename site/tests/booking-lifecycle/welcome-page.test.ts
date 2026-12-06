@@ -79,7 +79,7 @@ test('CMS destinations target development and the welcome singleton matches conf
   const cms = parse(readFileSync(new URL('../../../.pages.yml', import.meta.url), 'utf8'));
   const editor = cms.content.find((entry: { name: string }) => entry.name === 'welcome');
   assert.equal(editor.type, 'file'); assert.equal(editor.path, 'site/src/data/welcome.yml');
-  assert.equal(PAGES_CMS_SECTIONS[0].href, `${PAGES_CMS_BRANCH_URL}/file/${editor.name}`);
+  assert.equal(PAGES_CMS_SECTIONS.find(section => section.title === 'Welcome page and poster')?.href, `${PAGES_CMS_BRANCH_URL}/file/${editor.name}`);
   assert.deepEqual(editor.fields.map((field: { name: string }) => field.name).sort(), Object.keys(original).sort());
 });
 

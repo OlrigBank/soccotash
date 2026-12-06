@@ -45,7 +45,7 @@ test('the compact panel sits in one shared band between the hero and Ways to sta
   const panel = homepage.indexOf('<CompactBookingPanel');
   const ways = homepage.indexOf('<section id="ways-to-stay"');
   assert.ok(panel > heroEnd && ways > panel);
-  assert.match(homepage, /class="home-booking-band quick-check-band"[\s\S]*mobileDock=\{false\}/);
+  assert.match(homepage, /class="home-booking-band quick-check-band"[\s\S]*mobileDock=\{true\}/);
 });
 
 test('the homepage uses the shared centred shell without the persistent sidebar', async () => {

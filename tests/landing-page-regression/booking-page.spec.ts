@@ -263,8 +263,10 @@ test('matching checked session opens details, mismatched or expired sessions do 
 
 test('successful continuation carries intent when session storage is unavailable', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('Storage unavailable'); }; Storage.prototype.getItem = () => { throw new Error('Storage unavailable'); }; });
+  // Incoming dates are checked automatically; wait for the checked action
+  // before clicking so the test cannot continue twice.
   await page.goto(url.replace('/book/', '/contact/'));
-  await page.locator('[data-compact-booking-submit]').click();
+  await expect(page.locator('[data-compact-quick-total-value]')).toHaveText('£1,730.00');
   await expect(page.getByRole('button', { name: 'Book', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   await expect(page).toHaveURL(/bookingContinue=checked/);
