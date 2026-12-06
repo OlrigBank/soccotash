@@ -30,7 +30,7 @@ Every bespoke request is considered individually, since availability, fire safet
 
 Jenna will confirm whether the request can be accommodated, along with any adjustments to pricing, house rules or arrangements needed for your particular stay.
 
-[Request a bespoke stay](mailto:olrig.bank@gmail.com) · [Message on WhatsApp](https://wa.me/447907650960)
+[Request a bespoke stay](mailto:olrig.bank@gmail.com) · [Message on WhatsApp](https://wa.me/447340035507)
 
 #### Frequently asked questions
 

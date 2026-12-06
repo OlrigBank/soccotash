@@ -3,6 +3,8 @@ import BookerAccountEntry from '../components/BookerAccountEntry.astro';
 import SideMenu from '../components/SideMenu.astro';
 import CompactBookingPanel from '../components/CompactBookingPanel.astro';
 import Analytics from '../components/Analytics.astro';
+import { publicFooter as footer, publicContact as contact } from '../lib/public-footer-content';
+import { getProperties } from '../lib/booking/config';
 import { isNoIndex, productionAssetUrl, productionUrl } from '../lib/public-metadata';
 import '../styles/global.css';
 import '../styles/green-theme.css';
@@ -21,6 +23,7 @@ const {
   pageClass = '',
   hasBookingPanel = false,
   showQuickCheck = true,
+  footerPropertyId,
 } = Astro.props;
 
 const pageTitle = title.includes('Olrig Bank') ? title : `${title} | Olrig Bank`;
@@ -30,6 +33,9 @@ const productionSite = Astro.site ?? new URL('https://olrig-bank.com');
 const canonicalUrl = indexable ? productionUrl(productionSite, activePath).href : '';
 const socialImageUrl = indexable ? productionAssetUrl(productionSite, socialImage).href : '';
 const currentYear = new Date().getFullYear();
+const footerProperty = footerPropertyId ? getProperties().find((property) => property.id === footerPropertyId) : undefined;
+if (footerPropertyId && !footerProperty) throw new Error('Unknown footer booking property.');
+const footerBookingHref = footerProperty ? `/book/?propertyId=${encodeURIComponent(footerProperty.id)}` : '/book/';
 
 function isCurrent(href: string) {
   if (href === '/') return activePath === '/';
@@ -117,22 +123,23 @@ function isCurrent(href: string) {
       {showFooter && <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-book-direct">
-            <p class="footer-eyebrow">Stay with us</p>
-            <h2>Book direct</h2>
-            <p>Book directly with us for a personal welcome, clear advice and the very best stay we can offer.</p>
-            <a class="footer-book-button" href="/book/">Check availability</a>
+            <p class="footer-eyebrow">{footer.eyebrow}</p>
+            <h2>{footer.heading}</h2>
+            <p>{footer.paragraph}</p>
+            <p><a class="footer-request-link" href={footerBookingHref} aria-label={footerProperty ? `${footer.requestLabel} — ${footerProperty.name}` : undefined}>{footer.requestLabel}</a> {footer.requestFollowingText}</p>
+            <div class="footer-contact">
+              <h3>{footer.contactHeading}</h3>
+              <a href={`tel:${contact.phone.replace(/[^+\d]/g, '')}`}>{footer.telephoneLabel}: {contact.phone}</a>
+              <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`}>{footer.whatsappLabel}: {contact.whatsapp}</a>
+              <a href={`mailto:${contact.email}`}>{footer.emailLabel}: {contact.email}</a>
+            </div>
           </div>
 
-          <nav class="footer-navigation" aria-label="Footer navigation">
-            <a href="/">Home</a>
-            <a href="/#guest-reviews">Guest reviews</a>
-            <a href="/listings/">Ways to stay</a>
-            <a href="/local-guide/">Local guide</a>
-            <a href="/guest-information/">Guest information</a>
-            <a href="/contact/">Contact</a>
+          <nav class="footer-navigation" aria-label={footer.navigationLabel}>
+            {footer.navigation.map((item) => <a href={item.href}>{item.label}</a>)}
           </nav>
 
-          <p class="footer-copyright">© {currentYear} Olrig Bank, Kendal, Cumbria.</p>
+          <p class="footer-copyright">© {currentYear} {footer.copyrightText}</p>
         </div>
       </footer>}
 
@@ -418,20 +425,6 @@ function isCurrent(href: string) {
     font-size: 1.05rem;
   }
 
-  .footer-book-button {
-    display: inline-flex;
-    min-height: 48px;
-    align-items: center;
-    margin-top: 1.25rem;
-    padding: 0.75rem 1.25rem;
-    border-radius: 0.6rem;
-    background: #f4eeee;
-    color: #263136;
-    font-weight: 800;
-    text-decoration: none;
-    text-transform: uppercase;
-  }
-
   .footer-navigation {
     display: flex;
     flex-direction: column;
@@ -439,6 +432,11 @@ function isCurrent(href: string) {
     gap: 0.4rem;
   }
 
+  .footer-contact { display: grid; gap: 0.4rem; margin-top: 1.5rem; }
+  .footer-contact h3 { margin: 0; color: #fff; font-size: 1rem; font-weight: 700; }
+  .footer-contact a { overflow-wrap: anywhere; }
+  .footer-request-link,
+  .footer-contact a,
   .footer-navigation a {
     color: #fff;
     text-underline-offset: 0.16em;
@@ -452,8 +450,10 @@ function isCurrent(href: string) {
     font-size: 0.88rem;
   }
 
-  .footer-book-button:hover,
-  .footer-book-button:focus-visible,
+  .footer-request-link:hover,
+  .footer-request-link:focus-visible,
+  .footer-contact a:hover,
+  .footer-contact a:focus-visible,
   .footer-navigation a:hover,
   .footer-navigation a:focus-visible {
     outline: 2px solid #d7b96f;

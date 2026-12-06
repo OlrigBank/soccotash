@@ -1,6 +1,7 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { publicContact } from '../../lib/public-footer-content';
 import CompactBookingPanel from '../../components/CompactBookingPanel.astro';
 import Space from '../../components/Space.astro';
 import { getProperties } from '../../lib/booking/config';
@@ -84,6 +85,7 @@ const structuredData = vacationRentalStructuredData({
   socialImageAlt={entry.data.imageAlt ?? entry.data.title}
   showSidebar={false}
   hasBookingPanel={Boolean(bookingProperty)}
+  footerPropertyId={bookingProperty?.id}
   pageClass="public-content-page"
 >
   <script
@@ -115,7 +117,7 @@ const structuredData = vacationRentalStructuredData({
       {entry.data.summary ? <p>{entry.data.summary}</p> : null}
       {listingFacts.length ? <p class="listing-facts">{listingFacts.join(' · ')}</p> : null}
       <p class="listing-opening__contact">
-        {bespokeListing ? 'Want to discuss your plans first?' : 'Have a question before checking?'} <a href="https://wa.me/447907650960">Message Jenna on WhatsApp</a>.
+        {bespokeListing ? 'Want to discuss your plans first?' : 'Have a question before checking?'} <a href={`https://wa.me/${publicContact.whatsapp.replace(/\D/g, '')}`}>Message Jenna on WhatsApp</a>.
       </p>
     </section>
   </div>
