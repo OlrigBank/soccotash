@@ -111,8 +111,8 @@ function isCurrent(href: string) {
         ) : null}
 
         <main id="main-content" tabindex="-1">
-          {showQuickCheck && activePath !== '/' && activePath !== '/book/' && !hasBookingPanel && !activePath.startsWith('/admin/') ? (
-            <div class="quick-check-band quick-check-band--mobile-only">
+          {showQuickCheck && activePath !== '/' && activePath !== '/book/' && !hasBookingPanel && !activePath.startsWith('/admin/') && !activePath.startsWith('/booking/') ? (
+            <div class="quick-check-band">
               <CompactBookingPanel source="public" heading="" idPrefix="public-booking" autoSelectProperty={true} mobileDock={true} />
             </div>
           ) : null}
@@ -519,7 +519,7 @@ function isCurrent(href: string) {
   }
 
   @media (min-width: 700px) {
-    .quick-check-band--mobile-only:not(:has([data-active-stay])), .mobile-contact-bar { display: none; }
+    .mobile-contact-bar { display: none; }
 
     .site-footer .footer-inner {
       grid-template-columns: minmax(0, 2fr) minmax(12rem, 1fr);

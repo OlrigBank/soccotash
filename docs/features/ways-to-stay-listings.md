@@ -1,5 +1,11 @@
 # Ways to stay listings page
 
+## Superseding feature
+
+The booking placement described below is historical.
+[Consistent booking panels](consistent-booking-panels.md) replaces the mobile
+in-flow form with the shared bottom dock and retains the desktop in-page band.
+
 ## Status and objective
 
 Implemented locally on `feat/common-footer-panel`.

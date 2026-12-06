@@ -97,7 +97,6 @@ test('opens and closes availability controls without submitting', async ({ page 
   await page.goto('/');
   const width = testInfo.project.use.viewport?.width ?? 0;
   const panel = page.locator('[data-compact-booking-panel]');
-  if (width < 700) await page.locator('.home-availability > summary').click();
   const dateTrigger = panel.locator('[data-compact-date-trigger]');
   const calendar = panel.locator('[data-compact-date-calendar]');
 
@@ -105,7 +104,8 @@ test('opens and closes availability controls without submitting', async ({ page 
   await expect(calendar).toBeVisible();
   await expect(dateTrigger).toHaveAttribute('aria-expanded', 'true');
 
-  await expect(calendar).not.toHaveAttribute('role', 'dialog');
+  if (width < 700) await expect(calendar).toHaveAttribute('role', 'dialog');
+  else await expect(calendar).not.toHaveAttribute('role', 'dialog');
   await panel.getByRole('button', { name: 'Show next month' }).focus();
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();

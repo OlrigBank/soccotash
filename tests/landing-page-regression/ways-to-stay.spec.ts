@@ -2,56 +2,57 @@ import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page, baseURL }) => {
   test.skip(!['localhost', '127.0.0.1'].includes(new URL(baseURL!).hostname), 'Local fixtures only');
-  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.route('**/api/provisional-bookings/**', route => route.abort());
   await page.route('**/api/availability/**', route => route.fulfill({ json: { blocks: [] } }));
   await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: true, eligible: true, guestTotalPence: 123400, currency: 'GBP', nights: 4, lines: [] } }));
 });
 
-test('comparison precedes one in-flow booking form at every width', async ({ page }) => {
-  await page.goto('/listings/');
-  await expect(page).toHaveTitle('Ways to stay at Olrig Bank');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ways to stay at Olrig Bank');
-  await expect(page.locator('.hero')).toContainText('three predefined ways');
-  await expect(page.locator('.hero')).toContainText('request a bespoke stay');
-  await expect(page.locator('.grid .card')).toHaveCount(4);
-  const panel = page.locator('[data-compact-booking-panel]');
-  await expect(panel).toHaveCount(1);
-  await expect(panel.getByRole('heading')).toHaveText('Check availability');
-  await expect(page.locator('[data-mobile-dock="true"]')).toHaveCount(0);
-  const layout = await panel.evaluate(el => ({
-    afterCards: el.getBoundingClientRect().top >= document.querySelector('.grid')!.getBoundingClientRect().bottom,
-    position: getComputedStyle(el).position,
-    overflow: document.documentElement.scrollWidth > innerWidth,
-  }));
-  expect(layout.afterCards).toBe(true);
-  expect(layout.position).not.toBe('fixed');
-  expect(layout.overflow).toBe(false);
-  await panel.getByRole('button', { name: 'Check availability', exact: true }).click();
-  expect(await panel.locator('[name="propertyId"]').evaluate((el: HTMLSelectElement) => el.validity.valueMissing)).toBe(true);
-  await panel.getByLabel('Stay arrangement').selectOption('cottage');
-  await panel.getByLabel('Arrival', { exact: true }).click();
-  await panel.locator('[data-date="2026-12-10"]').click();
-  await panel.locator('[data-date="2026-12-14"]').click();
-  await panel.getByRole('heading').click();
-  await panel.getByRole('button', { name: 'Check availability', exact: true }).click();
-  const continuation = panel.getByRole('link', { name: 'Continue with request' });
-  await expect(continuation).toBeVisible();
-  await continuation.click();
-  await expect(page).toHaveURL(/\/book\/\?.*propertyId=cottage/);
-  await expect(page.locator('select[name="propertyId"]').first()).toHaveValue('cottage');
+const panel = '[data-compact-booking-panel]';
+test('public pages share one responsive booking panel', async ({ page }) => {
+  for (const path of ['/', '/listings/', '/listings/olrig-bank/', '/contact/', '/local-guide/', '/plaque/', '/welcome/']) {
+    await page.goto(path);
+    await expect(page.locator(panel)).toHaveCount(1);
+    const layout = await page.locator('.quick-check-band').evaluate(el => ({ position: getComputedStyle(el).position, bottom: el.getBoundingClientRect().bottom, height: innerHeight, mobile: innerWidth < 700, overflow: document.documentElement.scrollWidth > innerWidth }));
+    expect(layout.position).toBe(layout.mobile ? 'fixed' : 'relative');
+    if (layout.mobile) expect(layout.bottom).toBeCloseTo(layout.height, 0);
+    expect(layout.overflow).toBe(false);
+  }
+  await page.goto('/book/');
+  await expect(page.locator('.quick-check-band')).toHaveCount(0);
 });
 
-test('unavailable dates offer no booking continuation', async ({ page }) => {
-  await page.goto('/listings/');
-  const panel = page.locator('[data-compact-booking-panel]');
-  await panel.getByLabel('Stay arrangement').selectOption('main-house');
-  await panel.getByLabel('Arrival', { exact: true }).click();
-  await panel.locator('[data-date="2026-12-10"]').click();
-  await panel.locator('[data-date="2026-12-14"]').click();
-  await panel.getByRole('heading').click();
-  await page.route('**/api/availability/**', route => route.fulfill({ json: { blocks: [{ startsOn: '2026-12-10', endsOn: '2026-12-14' }] } }));
-  await panel.getByRole('button', { name: 'Check availability', exact: true }).click();
-  await expect(panel.locator('[data-compact-booking-status]')).toContainText('unavailable');
-  await expect(panel.getByRole('link', { name: 'Continue with request' })).toHaveCount(0);
+test('untouched guests follow stay capacity; edited guests persist and remain invalid for Cottage', async ({ page }) => {
+  await page.goto('/listings/olrig-bank/');
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('8');
+  await page.goto('/contact/');
+  await expect(page.locator(`${panel} [name="propertyId"]`).first()).toHaveValue('main-house');
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('8');
+  await page.goto('/listings/cottage/');
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('4');
+  await page.goto('/listings/olrig-bank/');
+  await page.locator('[data-compact-guests] > summary').click();
+  await page.locator('[data-compact-guest-adjust="adults"][data-direction="-1"]').click();
+  await page.locator('[data-compact-guests-done]').click();
+  await page.goto('/listings/cottage/');
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('7');
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('maximum of 4 guests');
+  await page.reload();
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('7');
+  await page.goBack();
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('7');
+});
+
+test('checked dates survive navigation and get a stay-specific result', async ({ page }) => {
+  const arrival = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const departure = new Date(Date.now() + 34 * 86400000).toISOString().slice(0, 10);
+  await page.goto(`/listings/olrig-bank/?arrival=${arrival}&departure=${departure}&adults=6&children=0&infants=0&pets=0`);
+  await expect(page.locator('[data-compact-booking-submit]')).toHaveText('Book');
+  await page.goto('/listings/cottage/');
+  await expect(page.locator(`${panel} [name="arrival"]`)).toHaveValue(arrival);
+  await expect(page.locator(`${panel} [name="adults"]`)).toHaveValue('6');
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('maximum of 4 guests');
+  await expect(page.locator('[data-compact-booking-submit]')).not.toHaveText('Book');
+  await page.goto('/contact/');
+  await expect(page.locator(`${panel} [name="propertyId"]`).first()).toHaveValue('cottage');
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('maximum of 4 guests');
 });

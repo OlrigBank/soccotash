@@ -53,7 +53,7 @@ if (propertyId && !fixedProperty) {
   data-listing-property={fixedProperty?.id}
   data-submit-label={submitLabel}
   data-auto-select-property={autoSelectProperty ? 'true' : undefined}
-  data-properties={quickCheck ? JSON.stringify(properties.map(({ id, name, listingSlug, minimumNights, maximumGuests }) => ({ id, name, listingSlug, minimumNights, maximumGuests }))) : undefined}
+  data-properties={JSON.stringify(properties.map(({ id, name, listingSlug, minimumNights, maximumGuests }) => ({ id, name, listingSlug, minimumNights, maximumGuests })))}
   aria-labelledby={heading ? `${idPrefix}-heading` : undefined}
   aria-label={heading ? undefined : 'Check availability'}
 >
@@ -295,6 +295,8 @@ if (propertyId && !fixedProperty) {
       id: string; name: string; listingSlug: string; minimumNights: number; maximumGuests: number;
     }>;
     let initialising = true;
+    let guestsEdited = false;
+    let guestSnapshotEdited = false;
     const dateTrigger = panel.querySelector<HTMLButtonElement>('[data-compact-date-trigger]');
     const arrivalLabel = panel.querySelector<HTMLElement>('[data-compact-arrival-label]');
     const departureLabel = panel.querySelector<HTMLElement>('[data-compact-departure-label]');
@@ -416,6 +418,14 @@ if (propertyId && !fixedProperty) {
       .map((name) => form.elements.namedItem(name))
       .filter((input): input is HTMLInputElement => input instanceof HTMLInputElement);
 
+    const applyGuestDefault = () => {
+      if (guestsEdited) return;
+      const stay = configured.find((item) => item.id === property.value);
+      if (!stay) return;
+      for (const input of guestInputs()) input.value = input.name === 'adults' ? String(stay.maximumGuests) : '0';
+      updateGuestsSummary();
+    };
+
     const closeMobileSheet = (commit = false) => {
       if (!mobileDock || !activeMobileSheet) return;
       const closingSheet = activeMobileSheet;
@@ -437,6 +447,7 @@ if (propertyId && !fixedProperty) {
       }
       if (closingSheet === 'guests') {
         if (!commit) {
+          guestsEdited = guestSnapshotEdited;
           const changed = guestInputs().some((input) => input.value !== guestSnapshot[input.name]);
           for (const input of guestInputs()) input.value = guestSnapshot[input.name] ?? input.value;
           updateGuestsSummary();
@@ -453,6 +464,7 @@ if (propertyId && !fixedProperty) {
       if (activeMobileSheet !== sheet) {
         if (sheet === 'date') dateSnapshot = { arrival: arrival.value, departure: departure.value };
         if (sheet === 'guests') {
+          guestSnapshotEdited = guestsEdited;
           guestSnapshot = Object.fromEntries(guestInputs().map((input) => [input.name, input.value]));
         }
       }
@@ -625,8 +637,8 @@ if (propertyId && !fixedProperty) {
       const queryArrival = params.get('arrival');
       const queryDeparture = params.get('departure');
       const validDate = (value: string | null): value is string => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parseDate(value).getTime()) && dateIso(parseDate(value)) === value);
-      if (validDate(queryArrival) && queryArrival >= today()) arrival.value = queryArrival;
-      if (validDate(queryDeparture) && arrival.value && queryDeparture > arrival.value) departure.value = queryDeparture;
+      if (validDate(queryArrival)) arrival.value = queryArrival;
+      if (validDate(queryDeparture)) departure.value = queryDeparture;
       if (arrival.value) departure.min = addDays(arrival.value, minimumNights());
       for (const name of ['adults', 'children', 'infants', 'pets']) {
         const value = params.get(name);
@@ -888,6 +900,7 @@ if (propertyId && !fixedProperty) {
       try {
         sessionStorage.setItem(checkedResultStorageKey, JSON.stringify({
           version: 1,
+          guestsEdited,
           checkedAt: quote ? Date.now() : 0,
           selection: continuationHref(),
           quote: quote ? {
@@ -908,7 +921,7 @@ if (propertyId && !fixedProperty) {
       setCalendarOpen(false);
       if (guests) guests.open = false;
       initialising = true;
-      let saved: { version?: number; selection?: string; checkedAt?: number; quote?: QuoteResponse } | null = null;
+      let saved: { version?: number; selection?: string; checkedAt?: number; guestsEdited?: boolean; quote?: QuoteResponse } | null = null;
       let savedParams: URLSearchParams | undefined;
       try {
         saved = JSON.parse(sessionStorage.getItem(checkedResultStorageKey) || 'null');
@@ -933,14 +946,20 @@ if (propertyId && !fixedProperty) {
       const requestedStay = panel.dataset.listingProperty || params.get('propertyId') || '';
       property.value = configured.some((stay) => stay.id === requestedStay) ? requestedStay : '';
       prepopulateFromQuery(params);
-      updateMode(!explicitInputs);
+      const guestNames = ['adults', 'children', 'infants', 'pets'];
+      const sameGuests = savedParams && guestNames.every((name) => params.get(name) === savedParams?.get(name));
+      guestsEdited = panel.dataset.initialSelection && !sameGuests ? true
+        : explicitInputs && guestNames.some((name) => query.has(name)) && !sameGuests
+          ? true : saved?.guestsEdited ?? Boolean(savedParams);
+      applyGuestDefault();
+      updateMode(true);
       updateGuestsSummary();
       updateDateLabels();
       renderCalendar();
       panel.toggleAttribute('data-active-stay', Boolean(arrival.value && departure.value));
       initialising = false;
       if (!validateCapacity()) { rememberSelection(); return; }
-      if (!arrival.value || !departure.value) return;
+      if (!arrival.value || !departure.value) { rememberSelection(); return; }
 
       const quote = saved?.quote;
       const price = quote?.pricingAvailable === true ? quote : quote?.estimatedPricing;
@@ -965,7 +984,7 @@ if (propertyId && !fixedProperty) {
         return;
       }
       // A different listing always selects its own stay and obtains a fresh result.
-      if ((requestPage && arrival.value && departure.value) || savedParams || query.get('quickCheck') === 'checked') form.requestSubmit();
+      if ((arrival.value && departure.value) || savedParams || query.get('quickCheck') === 'checked') form.requestSubmit();
     };
 
     stayMenu?.addEventListener('toggle', () => {
@@ -984,7 +1003,10 @@ if (propertyId && !fixedProperty) {
     document.addEventListener('click', (event) => {
       if (stayMenu?.open && event.target instanceof Node && !stayMenu.contains(event.target)) stayMenu.open = false;
     });
-    for (const input of form.querySelectorAll<HTMLInputElement>('input')) input.addEventListener('input', clearResult);
+    for (const input of form.querySelectorAll<HTMLInputElement>('input')) input.addEventListener('input', () => {
+      if (guestInputs().includes(input)) { guestsEdited = true; updateGuestsSummary(); }
+      clearResult();
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -1038,6 +1060,8 @@ if (propertyId && !fixedProperty) {
             return;
           }
           property.value = selected.id;
+          applyGuestDefault();
+          for (const input of guestInputs()) data.set(input.name, input.value);
           property.dataset.minimumNights = String(selected.minimumNights);
           if (panel.classList.contains('compact-booking-panel--calendar-open')) void loadCalendar();
           if (recommendation) {
@@ -1162,6 +1186,7 @@ if (propertyId && !fixedProperty) {
       },
     };
     property.addEventListener('change', () => {
+      applyGuestDefault();
       updateMode(true);
       if (panel.classList.contains('compact-booking-panel--calendar-open')) void loadCalendar();
       if (arrival.value && departure.value) form.requestSubmit();
