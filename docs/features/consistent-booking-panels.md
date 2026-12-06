@@ -122,3 +122,24 @@ This feature supersedes the mobile in-flow form in
 [Ways to stay listings](ways-to-stay-listings.md). Existing unrelated workspace
 changes are excluded from this feature. Merge and deployment remain separate
 owner-controlled steps; no production data changes are included.
+
+## PR #195 CI follow-up
+
+The initial CI run exposed two remaining tests tied to previous behaviour.
+The phone public booking journey attempted to open the removed homepage
+availability disclosure. It now verifies the visible panel and responsive band
+position before exercising the calendar, request, local mailbox verification,
+payment-page continuation and booking resumption.
+
+The storage-disabled continuation test clicked the generic submit button after
+incoming dates had already been checked automatically. That click could perform
+the Book continuation before the test expected the Book button. The test now
+waits for the checked total and Book action, then continues once and verifies
+that the checked intent reaches the request details without session storage.
+
+Both original failures were reproduced locally. After correction, all 72
+request-page browser checks and all nine public booking journeys passed with
+local disposable fixtures. These are test-only corrections; no rendered UI or
+application behaviour changed, so no additional Chrome DevTools or Lighthouse
+inspection was required. Real customer messages, payments and reservations were
+not used.
