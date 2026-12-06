@@ -46,19 +46,17 @@ const baseNightlyPrices = await getPublishedBaseNightlyPrices(comparedPropertyId
   </section>
 
   <div class="home-booking-band quick-check-band">
-    <details class="home-availability" open>
-    <summary>Check availability</summary>
+    <div class="home-availability">
     <h2 class="visually-hidden">Check availability</h2>
     <CompactBookingPanel
       source="homepage"
-      defaultAdults={6}
       heading=""
       idPrefix="homepage-booking"
       submitLabel="Check availability"
       autoSelectProperty={true}
-      mobileDock={false}
+      mobileDock={true}
     />
-    </details>
+    </div>
   </div>
 
   <section id="ways-to-stay" class="ways-to-stay">
@@ -450,39 +448,8 @@ th small {display:block; font-weight:normal;}
 }
 </style>
 
-<script>
- const availability = document.querySelector<HTMLDetailsElement>('.home-availability');
- const narrow = matchMedia('(max-width: 699px)');
- if (availability) {
-   const sync = () => { availability.open = !narrow.matches; };
-   sync(); narrow.addEventListener('change', sync);
-   availability.addEventListener('keydown', (event) => {
-     if (event.target instanceof Element && event.target.closest('[data-compact-date-calendar], [data-compact-guests]')) return;
-     if (event.key === 'Escape' && narrow.matches && availability.open) {
-       availability.open = false;
-       availability.querySelector('summary')?.focus();
-     }
-   });
- }
-</script>
-<style>
-.home-availability > summary {display:none;}
-@media(max-width:699px) {
- .home-availability > summary {display:block; padding:.8rem; background:var(--accent-dark); color:white; border-radius:.6rem; cursor:pointer; text-align:center;}
- .home-availability[open] {max-height:75dvh; overflow:auto;}
- .home-availability > summary:focus-visible {outline:3px solid #b37a23; outline-offset:2px;}
-}
-</style>
-
 <style>
 .home-hero a {color:#fff; text-decoration:underline;}
 @media(min-width:1000px) {.home-hero__copy {width: min(42rem,65%); max-width:42rem; padding:1.5rem;}}
 @media(max-width:699px) {.ways-to-stay tbody th {position:static; width:auto; min-width:0; background:transparent; border:0; box-shadow:none;} .ways-to-stay__table-scroll {border:0; background:transparent;}}
-</style>
-<style>
-@media(max-width:699px) {
- .home-availability :global(.compact-date-calendar),
- .home-availability :global(.compact-guests__popover) {position:static; grid-column:1 / -1; min-width:0; width:100%; max-width:none; max-height:none; margin-top:.75rem;}
- .home-availability {overscroll-behavior:contain;}
-}
 </style>
