@@ -5,6 +5,9 @@
 Implemented and verified on `feat/consistent-booking-panels`, based on
 `development`. Ready for review; not merged or deployed.
 
+Pull request: [#195 — Unify booking panels and retain stay selections across
+public pages](https://github.com/OlrigBank/soccotash/pull/195).
+
 Public pages now offer a consistent availability and booking entry point while
 preserving the visitor's selection throughout the current tab session.
 
