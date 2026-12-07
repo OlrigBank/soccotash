@@ -40,7 +40,11 @@ const baseNightlyPrices = await getPublishedBaseNightlyPrices(comparedPropertyId
         <h1 class="home-opening-heading">{page?.data.heroTitle ?? page?.data.title ?? 'Olrig Bank'}</h1>
         {page?.data.heroFacts ? <p class="home-hero__facts">{page.data.heroFacts}</p> : null}
         {page?.data.heroText ? <p>{page.data.heroText}</p> : null}
+        <p>Our first Airbnb guests came for Kendal’s prestigious Mountain Festival in November 2024. Since then, we have built a reputation for exceeding expectations.</p>
       {publicReviewSummary ? <p><a href="#guest-reviews">{publicReviewSummary.overallScore.toFixed(2)}/{publicReviewSummary.scale} from {publicReviewSummary.reviewCount} Airbnb guest reviews</a></p> : null}
+        <p>Book direct for a more personalised service.</p>
+        <p class="home-direct-price">Book direct for our lowest price</p>
+        <a class="home-direct-action" href="/book/">Request a stay</a>
       </div>
     </div>
   </section>
@@ -452,4 +456,13 @@ th small {display:block; font-weight:normal;}
 .home-hero a {color:#fff; text-decoration:underline;}
 @media(min-width:1000px) {.home-hero__copy {width: min(42rem,65%); max-width:42rem; padding:1.5rem;}}
 @media(max-width:699px) {.ways-to-stay tbody th {position:static; width:auto; min-width:0; background:transparent; border:0; box-shadow:none;} .ways-to-stay__table-scroll {border:0; background:transparent;}}
+</style>
+
+<style>
+  .home-hero .home-direct-action {display:inline-flex; justify-content:center; align-items:center; min-height:48px; margin-top:.75rem; padding:.75rem 1.25rem; border-radius:.5rem; background:#e9bd64; color:#13231b; font-weight:700; text-decoration:none;}
+  .home-direct-action:focus-visible {outline:3px solid white; outline-offset:4px;}
+  .home-hero .home-direct-price {font-weight:700;}
+  @media(max-width:699px) {.home-direct-action {width:100%; box-sizing:border-box;}}
+  @media(min-width:700px) {.home-hero__content {padding-bottom:6rem;} .home-hero__copy {max-width:min(42rem,85%);}}
+  @media(min-width:1000px) {.home-hero__copy {width:min(42rem,62%);}}
 </style>
