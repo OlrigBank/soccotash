@@ -2,10 +2,14 @@ import { test, expect } from '@playwright/test';
 
 test('homepage explains the three stays without document overflow', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A Victorian holiday home and cottage in Kendal');
-  const comparison = page.getByRole('region', { name: 'Comparison of ways to stay at Olrig Bank' });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Secluded Victorian home in the heart of Kendal');
+  const comparison = page.getByRole('list', { name: 'Ways to stay by party size' });
   await expect(comparison.getByRole('link', { name: 'Olrig Bank Max', exact: true })).toBeVisible();
-  await expect(comparison).toContainText('Main house + two additional bedrooms and a bathroom');
+  await expect(comparison).toContainText('giving 6 bedrooms and 3 bathrooms');
+  await expect(comparison.locator(':scope > li')).toHaveCount(3);
+  await expect(comparison.locator('h3')).toHaveText(['Up to 8 guests — Olrig Bank', 'Up to 12 guests — Olrig Bank Max', 'Up to 4 guests — Cottage at Olrig Bank']);
+  await expect(comparison.locator('li').first()).toContainText('Available throughout the year.');
+  await expect(page.locator('.ways-to-stay__availability')).toHaveText('Olrig Bank Max and the Cottage are generally available only when the property owners are away from Kendal.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

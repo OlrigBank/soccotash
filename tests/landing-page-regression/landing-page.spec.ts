@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const expectedVisibleReviews = (width: number) => width >= 1000 ? 3 : width >= 520 ? 2 : 1;
 
 const publicRoutes = [
-  { path: '/', heading: 'A Victorian holiday home and cottage in Kendal', status: 200 },
+  { path: '/', heading: 'Secluded Victorian home in the heart of Kendal', status: 200 },
   { path: '/listings/', heading: 'Ways to stay at Olrig Bank', status: 200 },
   { path: '/listings/olrig-bank/', heading: 'Large group and family holiday house in Kendal', status: 200 },
   { path: '/local-guide/', heading: 'Local guide', status: 200 },
@@ -60,7 +60,7 @@ test('renders the shared responsive shell without overflow', async ({ page }, te
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle('Olrig Bank');
-  await expect(page.getByRole('heading', { level: 1, name: 'A Victorian holiday home and cottage in Kendal' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Secluded Victorian home in the heart of Kendal' })).toBeVisible();
   await expect(page.locator('.desktop-sidebar-wrap')).toHaveCount(0);
   await expect(page.locator('[data-compact-booking-panel]')).toHaveCount(1);
   await expect(page.getByRole('contentinfo')).toContainText('Olrig Bank');
@@ -172,11 +172,12 @@ test('keeps the desktop hero copy localised over the top-left trees', async ({ p
 
 test('shows the approved introduction with a visible descriptive page heading', async ({ page }) => {
   await page.goto('/');
-  const heading = page.getByRole('heading', { level: 1, name: 'A Victorian holiday home and cottage in Kendal' });
+  const heading = page.getByRole('heading', { level: 1, name: 'Secluded Victorian home in the heart of Kendal' });
   await expect(heading).toHaveClass('home-opening-heading');
   expect(await heading.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(20);
   await expect(page.locator('.home-hero__facts')).toHaveCount(0);
-  await expect(page.locator('.home-hero__copy p').first()).toHaveText('Stay in the main house for up to 8 guests, choose Olrig Bank Max for up to 12, or book the cottage for up to 4.');
+  await expect(page.locator('.home-hero__introduction')).toHaveText(['Looking for easy access to the stunning Lake District, while staying in a lively market town full of creativity, culture, nightlife and festivals? Kendal is the place for you.', 'And for a stay that brings everyone together, Olrig Bank is ideal. This spacious detached house sleeps up to 12 family and friends in comfort, with a large garden to enjoy and everything Kendal has to offer within walking distance.']);
+  await expect(page.locator('.home-hero__copy')).not.toContainText('Book direct for a more personalised service.');
   await expect(page.locator('.ways-to-stay__group-fit')).toHaveCount(0);
 });
 
@@ -219,3 +220,13 @@ test('curates one image per room and keeps both photo viewers keyboard accessibl
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
+
+ test('offers a direct booking action in the hero', async ({ page }) => {
+ await page.goto('/');
+ const action = page.locator('.home-direct-action');
+ await expect(action).toHaveAttribute('href', '/book/');
+ await action.focus();
+ await expect(action).toBeFocused();
+ await action.press('Enter');
+ await expect(page).toHaveURL(/\/book\/$/);
+ });

@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 const source = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const heroAssetUrl = new URL('../../public/media/images/listings/house.jpeg', import.meta.url);
 
-test('the homepage uses the approved image-led hero without competing actions', async () => {
+test('the homepage uses the approved image-led hero with one direct booking action', async () => {
   const [homepage, content, asset] = await Promise.all([
     source('src/pages/index.astro'),
     source('src/content/pages/home.md'),
@@ -21,7 +21,10 @@ test('the homepage uses the approved image-led hero without competing actions', 
   assert.match(homepage, /loading="eager"/);
   assert.match(homepage, /fetchpriority="high"/);
   const hero = homepage.match(/<section class="home-hero">([\s\S]*?)<\/section>/)?.[1] ?? '';
-  assert.doesNotMatch(hero, /Request a stay|View ways to stay|class="button/);
+  assert.equal((hero.match(/class="home-direct-action"/g) ?? []).length, 1);
+  assert.match(hero, /class="home-direct-action" href="\/book\/">Request a stay<\/a>/);
+  assert.match(hero, /Book direct for our lowest price/);
+  assert.doesNotMatch(hero, /View ways to stay/);
   assert.match(homepage, /<CompactBookingPanel[\s\S]*source="homepage"[\s\S]*\/>/);
   assert.match(homepage, /heading=""/);
   assert.match(homepage, /submitLabel="Check availability"/);
@@ -29,8 +32,10 @@ test('the homepage uses the approved image-led hero without competing actions', 
   const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
   assert.ok(frontmatter, 'the homepage must contain YAML frontmatter');
   const pageContent = parse(frontmatter);
-  assert.equal(pageContent.heroTitle, 'A Victorian holiday home and cottage in Kendal');
-  assert.equal(pageContent.heroText, 'Stay in the main house for up to 8 guests, choose Olrig Bank Max for up to 12, or book the cottage for up to 4.');
+  assert.equal(pageContent.heroTitle, 'Secluded Victorian home in the heart of Kendal');
+  assert.match(pageContent.heroText, /^Looking for easy access to the stunning Lake District/);
+  assert.match(pageContent.heroText, /\n\nAnd for a stay that brings everyone together/);
+  assert.match(pageContent.heroText, /sleeps up to 12 family and friends in comfort/);
   assert.equal(pageContent.heroFacts, undefined, 'the simplified homepage omits the optional facts strapline');
   assert.equal(pageContent.waysToStayGroupFit, undefined, 'the simplified homepage omits the optional group-fit introduction');
   assert.match(homepage, /class="home-hero__facts">\{page\.data\.heroFacts\}<\/p>/);
@@ -62,14 +67,14 @@ test('the homepage uses the shared centred shell without the persistent sidebar'
   assert.match(listing, /showSidebar=\{false\}/, 'public discovery pages should now share the landing-page shell');
 });
 
-test('the homepage follows Check availability with stay comparison then photographic discovery', async () => {
+test('the homepage follows Check availability with stay descriptions then photographic discovery', async () => {
   const homepage = await source('src/pages/index.astro');
 
   assert.match(homepage, /<HomeGallery \/>/);
   const ways = homepage.indexOf('<section id="ways-to-stay"');
   const gallery = homepage.indexOf('<HomeGallery />');
   assert.ok(ways >= 0 && gallery > ways, 'Ways to stay must precede photographic discovery');
-  assert.match(homepage, /<h2>Choosing your stay<\/h2>[\s\S]*<table>/);
+  assert.match(homepage, /<h2>Choosing your stay<\/h2>[\s\S]*<ul class="ways-to-stay__descriptions"/);
   assert.doesNotMatch(homepage, /<ListingCard|<OfferingCard|Featured local guide/);
   assert.match(homepage, /kendalcastle\.png[\s\S]*Plan your stay[\s\S]*Our local guide/);
 });
