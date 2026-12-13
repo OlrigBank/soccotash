@@ -135,7 +135,8 @@ test('validation, unavailable, host-priced and network-error results remain reco
   await fixtures(page, 'host');
   await panel.locator('[data-compact-booking-submit]').click();
   await expect(panel.getByRole('link', { name: 'Continue with request' })).toBeVisible();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await page.keyboard.press('Escape');
   await page.route('**/api/availability/**', route => route.fulfill({ status: 503, json: { error: 'Calendar temporarily unavailable.' } }));
   await panel.locator('[data-compact-booking-submit]').click();
@@ -152,7 +153,8 @@ test('Bespoke continues with preferred dates without availability or quote reque
   await panel.locator('[data-compact-booking-submit]').click();
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
   await expect(panel.getByRole('link', { name: 'Start a bespoke request' })).toBeVisible();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   expect(checks).toBe(0);
 });
 
@@ -240,7 +242,8 @@ test('a restored host-priced estimate keeps the same total, guidance and action'
   await panel.locator('[data-compact-guests] summary').click();
   await panel.getByRole('button', { name: 'Add pets' }).click();
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
@@ -260,7 +263,8 @@ test('an expired result cannot retain Book when the dates have become unavailabl
   await fixtures(page, 'unavailable');
   await chooseStay(page);
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('unavailable');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
@@ -274,7 +278,8 @@ test('changing guests invalidates a checked price and discards an in-flight resp
   await panel.locator('[data-compact-guests] summary').click();
   await panel.getByRole('button', { name: 'Add pets' }).click();
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 
   let release!: () => void;
@@ -294,7 +299,8 @@ test('changing guests invalidates a checked price and discards an in-flight resp
   await panel.getByRole('button', { name: 'Done', exact: true }).click();
   release();
   await expect(panel.locator('[data-compact-booking-submit]')).toBeEnabled();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
@@ -425,11 +431,13 @@ test('unavailable stay changes clear the previous quote, remain selected and can
   await fixtures(page, 'unavailable');
   await chooseStay(page, 'main-house');
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('unavailable');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await page.goto('/contact/');
   await expect(panel.locator('[name="propertyId"]')).toHaveValue('main-house');
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('unavailable');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await page.keyboard.press('Escape');
   await stayPriceFixtures(page);
   await chooseStay(page, 'cottage');
@@ -469,7 +477,8 @@ test('Stay dropdown can enter and leave Bespoke without claiming an availability
   const panel = page.locator(panelSelector);
   await chooseStay(page, 'bespoke-arrangement');
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   expect(requests).toHaveLength(0);
   await page.goto('/');
   await openHomeAvailability(page);
@@ -518,7 +527,8 @@ test('changing to a listing with a longer minimum stay retains dates and explain
   await expect(panel.locator('[name="arrival"]')).toHaveValue(arrival);
   await expect(panel.locator('[name="departure"]')).toHaveValue(departure);
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('at least 2 nights');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   expect(requests).toHaveLength(0);
 });
 
@@ -537,7 +547,8 @@ test('over-capacity arrival retains the party, shows inline red validation and r
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('maximum of 4 guests');
   await expect(panel.locator('[data-compact-booking-status]')).toBeInViewport();
   await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
   await expect(panel.locator('[name="adults"]')).toHaveValue('4');
   expect(requests).toHaveLength(1);
   await panel.getByRole('button', { name: 'Check', exact: true }).click();

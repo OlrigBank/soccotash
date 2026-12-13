@@ -1,20 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { standardStays } from '../../src/lib/stay-presentation.ts';
 
 const source = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 const listingPaths = ['/listings/olrig-bank/', '/listings/event/', '/listings/cottage/'];
 
 test('the home page contains descriptive standard links to every accommodation', async () => {
-  const [homepage, homeContent] = await Promise.all([
-    source('src/pages/index.astro'),
-    source('src/content/pages/home.md'),
-  ]);
-
-  for (const path of listingPaths) assert.match(homepage, new RegExp(`href="${path}"`));
+  const homepage = await source('src/pages/index.astro');
+  assert.deepEqual(standardStays.map(stay => `/listings/${stay.listingSlug}/`), listingPaths);
+  assert.match(homepage, /href=\{`\/listings\/\$\{stay.listingSlug\}\/`\}>\{stay.name\}<\/a>/);
   assert.match(homepage, /Built in 1879 as a family home for George MacKay/);
-  assert.match(homepage, />Olrig Bank Max<\/a>/);
-  assert.match(homepage, />Cottage at Olrig Bank<\/a>/);
 });
 
 test('public supporting pages provide crawlable contextual listing links', async () => {

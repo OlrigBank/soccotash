@@ -1,0 +1,18 @@
+services:
+  site:
+    build:
+      context: ./site
+      dockerfile: Dockerfile.dev
+    image: olrigbank-web:dev
+    working_dir: /app
+    entrypoint: []
+    command: ["sh", "-c", "npm ci && exec npm run dev -- --host 0.0.0.0 --port 8080"]
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./site:/app
+      - dev-node-modules:/app/node_modules
+      - dev-astro:/app/.astro
+volumes:
+  dev-node-modules:
+  dev-astro:

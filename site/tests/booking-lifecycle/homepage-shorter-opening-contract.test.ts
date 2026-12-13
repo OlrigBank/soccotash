@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { standardStays } from '../../src/lib/stay-presentation.ts';
 
 const source = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
@@ -15,34 +16,35 @@ test('Ways to stay follows the hero and precedes photographic discovery', async 
   assert.match(homepage.slice(heroEnd, waysStart), /CompactBookingPanel/);
   assert.ok(galleryStart > waysEnd, 'photographic discovery must follow Ways to stay');
   assert.doesNotMatch(homepage.slice(heroEnd, waysStart), /class="prose"/);
-  assert.match(homepage, /class="ways-to-stay__intro"/);
+  assert.match(homepage, /There are three predefined ways to stay at Olrig Bank/);
   assert.doesNotMatch(homepage.slice(waysStart, waysEnd), /<img/);
   assert.doesNotMatch(homepage, /places-grid/);
 });
 
-test('the semantic comparison retains three standard choices, Bespoke and a route to Jenna', async () => {
+test('written stay descriptions retain the approved order, characteristics and help routes', async () => {
   const homepage = await source('src/pages/index.astro');
 
-  assert.match(homepage, /<table>[\s\S]*<caption>Compare stays at Olrig Bank<\/caption>/);
-  assert.match(homepage, /<th scope="col">Stay<\/th>/);
-  for (const label of ['Guests', 'Bedrooms', 'Bathrooms', 'Base price/night']) {
-    assert.match(
-      homepage,
-      new RegExp(`<th scope="col">[\\s\\S]*?<svg aria-hidden="true"[\\s\\S]*?<span>${label}<\\/span>[\\s\\S]*?<\\/th>`),
-    );
-  }
-  assert.doesNotMatch(homepage, /separate WC/);
-  assert.doesNotMatch(homepage, /Swipe sideways to compare all stays\./);
+  assert.match(homepage, /<ul class="ways-to-stay__descriptions" aria-label="Ways to stay by party size">/);
+  assert.match(homepage, /standardStays\.map\(\(stay\) => <li>/);
+  assert.deepEqual(standardStays.map(({ name, maximumGuests, bedrooms, bathrooms }) => ({ name, maximumGuests, bedrooms, bathrooms })), [
+    { name: 'Olrig Bank', maximumGuests: 8, bedrooms: 4, bathrooms: 2 },
+    { name: 'Olrig Bank Max', maximumGuests: 12, bedrooms: 6, bathrooms: 3 },
+    { name: 'Cottage at Olrig Bank', maximumGuests: 4, bedrooms: 2, bathrooms: 1 },
+  ]);
+  assert.match(standardStays[0].description, /Available throughout the year/);
+  assert.match(homepage, /generally available only when the property owners are away from Kendal/);
   assert.match(homepage, /href="\/listings\/bespoke\/">Olrig Bank Bespoke<\/a>/);
   assert.match(homepage, /href="\/contact\/">ask Jenna to help you choose<\/a>/);
 });
 
-test('the comparison scrolls within its region at narrow widths', async () => {
+test('written descriptions replace the horizontally scrolling comparison table', async () => {
   const homepage = await source('src/pages/index.astro');
+  const waysStart = homepage.indexOf('<section id="ways-to-stay"');
+  const waysEnd = homepage.indexOf('</section>', waysStart);
+  const descriptions = homepage.slice(waysStart, waysEnd);
 
-  assert.match(homepage, /class="ways-to-stay__table-scroll"[\s\S]*role="region"[\s\S]*tabindex="0"/);
-  assert.match(homepage, /\.ways-to-stay__table-scroll\s*\{[\s\S]*overflow-x:\s*auto/);
-  assert.match(homepage, /\.ways-to-stay table\s*\{[\s\S]*min-width:\s*36rem/);
-  assert.match(homepage, /:is\(thead th:first-child, tbody th\)[\s\S]*position:\s*sticky[\s\S]*left:\s*0/);
-  assert.match(homepage, /\.ways-to-stay caption\s*\{[\s\S]*position:\s*absolute[\s\S]*clip:\s*rect/);
+  assert.match(descriptions, /<h3>Up to \{stay.maximumGuests\} guests/);
+  assert.match(descriptions, /<p>\{stay.description\}<\/p>/);
+  assert.match(descriptions, /Base price per night:/);
+  assert.doesNotMatch(descriptions, /<table|ways-to-stay__table-scroll|tabindex="0"/);
 });

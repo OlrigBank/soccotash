@@ -69,7 +69,10 @@
     "airbnb:import": "node --experimental-strip-types site/scripts/import-airbnb-run.mjs",
     "test:airbnb-import-run": "node --experimental-strip-types --test tests/airbnb-import-run/*.test.mjs",
     "airbnb:analyse": "python3 scripts/run_reservation_analysis.py",
-    "test:plaque": "npm run build && playwright test --config=playwright.plaque.config.ts"
+    "test:plaque": "npm run build && playwright test --config=playwright.plaque.config.ts",
+    "docker:dev:up": "docker compose -f compose.yaml -f compose.dev.yaml up --build -d site",
+    "docker:dev:logs": "docker compose -f compose.yaml -f compose.dev.yaml logs -f site",
+    "docker:dev:down": "docker compose -f compose.yaml -f compose.dev.yaml stop site"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
