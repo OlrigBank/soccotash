@@ -104,7 +104,8 @@ test('availability errors, retry and refreshed conflicts preserve selected dates
   await expect(page.locator('[data-compact-calendar-availability]')).toContainText('no longer available');
   await expect(page.locator('[data-compact-calendar-availability]')).toContainText('Latest refresh failed');
   await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-19');
-  await expect(page.locator('[data-compact-quick-total]')).toBeHidden();
+  await expect(page.locator('[data-compact-quick-total]')).toBeVisible();
+  await expect(page.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
 });
 
 test('changing stay rejects obsolete calendar responses', async ({ page }) => {

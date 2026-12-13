@@ -168,3 +168,18 @@ Privacy-safe Umami navigation and booking-funnel tracking is described in [`docs
 ## Reusable pricing rule cards
 
 Pricing administrators can define and manage reusable custom rule cards at `/admin/pricing/rule-cards/`. Active cards are available in the main `/admin/pricing/` rule library.
+
+### Docker with live source updates
+
+From the primary checkout, run `npm run docker:dev:up` and open the configured
+local HTTP port (8080 by default; 8081 in the documented primary setup).
+Astro watches the mounted `site` directory and reloads changes from the current
+checkout, including branch changes. No image rebuild is needed for content edits.
+Dependencies are installed into a separate container volume on every start;
+after changing the package manifests, run `npm run docker:dev:up` again.
+
+Use `npm run docker:dev:logs` for logs and `npm run docker:dev:down` to stop only
+the site, leaving other services running. Return to the production-style local
+server with `docker compose up --build -d site`.
+The development override bypasses the production migration entrypoint and uses
+the existing local database. Database migrations must be managed separately.
