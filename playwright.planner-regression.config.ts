@@ -14,7 +14,7 @@ export default defineConfig({
   use:{baseURL:target.origin,actionTimeout:15_000,navigationTimeout:20_000,locale:'en-GB',timezoneId:'Europe/London',
     trace:{mode:'on',screenshots:true,snapshots:true,sources:true},video:'on',screenshot:'only-on-failure'},
   webServer:{
-    command:`npm --prefix site run dev -- --host 127.0.0.1 --port ${developmentPort}`,
+    command:`npm --prefix site run dev -- --ignore-lock --host 127.0.0.1 --port ${developmentPort}`,
     url:target.origin,
     reuseExistingServer:!process.env.CI,
     timeout:120_000,

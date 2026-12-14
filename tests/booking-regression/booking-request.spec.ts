@@ -39,7 +39,8 @@ test('E11 persists a non-notifying request and resumes its private page', async 
     }
     // Far-future Bespoke dates do not affect standard availability or create a hold.
     await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=3&children=1&infants=1&pets=1');
-    await page.getByRole('link', { name: 'Start a bespoke request' }).click();
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+    await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
     await page.getByLabel('Booker name').fill(name);
     await page.getByLabel('Mobile number').fill('+441632960123');
     await expect(page.getByLabel('Booker email')).toHaveValue('');
