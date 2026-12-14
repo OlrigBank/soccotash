@@ -81,7 +81,8 @@ test.describe('bespoke blocked-date negotiation', () => {
     await page.goto(`/book/?propertyId=bespoke-arrangement&arrival=${ARRIVAL}&departure=${DEPARTURE}&adults=4&children=0&infants=0&pets=0`);
     await expect(page.getByRole('list', { name: 'Booking request progress' }).locator('[aria-current="step"]')).toContainText('Check your stay');
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-    await page.getByRole('link', { name: 'Start a bespoke request' }).click();
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+    await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
     await page.getByLabel('Booker name').fill('Playwright Bespoke Regression');
     await page.getByLabel('Booker email').fill(EMAIL);
     await page.getByRole('button', { name: 'Continue to review' }).click();

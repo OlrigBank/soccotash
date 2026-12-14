@@ -105,7 +105,7 @@ test('availability errors, retry and refreshed conflicts preserve selected dates
   await expect(page.locator('[data-compact-calendar-availability]')).toContainText('Latest refresh failed');
   await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-19');
   await expect(page.locator('[data-compact-quick-total]')).toBeVisible();
-  await expect(page.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
+  await expect(page.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
 });
 
 test('changing stay rejects obsolete calendar responses', async ({ page }) => {
@@ -183,7 +183,8 @@ test('Bespoke uses neutral two-month dates and continues without live checks', a
   await expect(page.locator('[data-date="2026-10-25"]')).toBeEnabled();
   await expect(page.locator('[data-compact-calendar-availability]')).toContainText('Preferred dates only');
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: 'Start a bespoke request' }).click();
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+  await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
   await expect(page.locator('[data-booking-contact]')).toBeVisible();
   expect(checks).toBe(0);
 });

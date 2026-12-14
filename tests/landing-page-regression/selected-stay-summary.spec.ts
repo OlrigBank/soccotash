@@ -45,7 +45,7 @@ test('Total stays above Book at every width, including after quote invalidation'
   await page.getByRole('button', { name: 'Add children' }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(total).toBeVisible();
-  await expect(total.locator('[data-compact-quick-total-value]')).toHaveText('£0');
+  await expect(total.locator('[data-compact-quick-total-value]')).toHaveText('—');
   await expect(book).not.toHaveText('Book');
 });
 
@@ -69,7 +69,49 @@ test('static listing summaries refresh published base prices independently of th
   await page.goto('/listings/event/');
   await expect(page.locator('[data-stay-base-price]')).toHaveText('£595/night base price');
   await expect(page.locator('[data-compact-quick-total]')).toBeVisible();
-  await expect(page.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('£0');
+  await expect(page.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
   await page.goto('/listings/cottage/');
   await expect(page.locator('[data-stay-base-price]')).toHaveText('£200/night base price');
+});
+
+
+test('review quotes use a request action and phone dates fill their column', async ({ page }) => {
+  await page.route('**/api/availability/**', route => route.fulfill({ json: { blocks: [] } }));
+  await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: true, hostDecisionRequired: true, reviewReason: 'Additional accommodation availability requires review.', guestTotalPence: 312500, currency: 'GBP' } }));
+  await page.goto('/listings/event/?arrival=2030-01-18&departure=2030-01-23&adults=12');
+  await expect(page.locator('[data-compact-booking-submit]')).toHaveText('Request to book');
+  await expect(page.locator('[data-compact-quick-total-value]')).toHaveText('£3,125.00');
+  await page.reload();
+  await expect(page.locator('[data-compact-booking-submit]')).toHaveText('Request to book');
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('requires review');
+  if ((page.viewportSize()?.width || 0) < 700) {
+    const measurements = await page.locator('.compact-booking-date-picker').evaluate(picker => ({ column: picker.getBoundingClientRect().width, button: picker.querySelector('button')!.getBoundingClientRect().width }));
+    expect(Math.abs(measurements.column - measurements.button)).toBeLessThan(1);
+    const datesFit = await page.locator('.compact-booking-date-trigger strong').evaluateAll(dates => dates.every(date => date.scrollWidth <= date.clientWidth));
+    expect(datesFit).toBe(true);
+    await expect(page.locator('[data-stay-parameters]')).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
+
+
+test('stay selection preserves the landing page and party until Explore stay is chosen', async ({ page }) => {
+  await page.route('**/api/availability/**', route => route.fulfill({ json: { blocks: [] } }));
+  await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: true, guestTotalPence: 312500, currency: 'GBP' } }));
+  await page.goto('/?arrival=2030-01-18&departure=2030-01-23&adults=12');
+  const panel = page.locator('[data-compact-booking-panel]');
+  await panel.locator('[data-compact-stay-menu] summary').click();
+  await panel.getByRole('button', { name: 'Olrig Bank', exact: true }).click();
+  await expect(page).toHaveURL(/\/\?arrival=/);
+  await expect(panel.locator('[data-compact-stay-name]')).toHaveText('Olrig Bank');
+  await expect(panel.locator('[name="adults"]')).toHaveValue('12');
+  await expect(panel.locator('[data-compact-booking-status]')).toContainText('maximum of 8 guests');
+  await expect(panel.locator('[data-stay-guests]')).toBeVisible();
+  await panel.locator('[data-compact-stay-menu] summary').click();
+  await panel.getByRole('button', { name: 'Olrig Bank Max', exact: true }).click();
+  await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£3,125.00');
+  await expect(page).toHaveURL(/\/\?arrival=/);
+  await panel.getByRole('link', { name: 'Explore stay — Olrig Bank Max' }).click();
+  await expect(page).toHaveURL(/\/listings\/event\//);
+  await expect(panel.locator('[name="adults"]')).toHaveValue('12');
 });

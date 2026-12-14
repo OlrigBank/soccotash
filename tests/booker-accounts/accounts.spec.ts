@@ -13,7 +13,8 @@ test('configured email verifies on entry without sending a code', async ({ page,
   page.on('response', response => { if (response.url().includes('/api/booker/request-code/')) responses.push(response.status()); });
   try {
     await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=2&children=0&infants=0&pets=0');
-    await page.getByRole('link', { name: 'Start a bespoke request' }).click();
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+    await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Continue to review' })).toBeDisabled();
     await page.getByLabel('Booker name').fill('Automatic verification fixture');
     await page.getByLabel('Booker email').fill('AUTOMATIC@EXAMPLE.TEST');
@@ -50,7 +51,8 @@ test('verify, submit, return, select bookings and log out', async ({ page, conte
   let accountId='';
   try {
     await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=2&children=0&infants=0&pets=0');
-    await page.getByRole('link',{name:'Start a bespoke request'}).click();
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+    await page.getByRole('button',{name:'Start a bespoke request',exact:true}).click();
     await expect(page.getByRole('button',{name:'Continue to review'})).toBeDisabled();
     await page.getByLabel('Booker name').fill(name);
     await page.getByLabel('Booker email').fill(email);
@@ -101,7 +103,9 @@ test('verify, submit, return, select bookings and log out', async ({ page, conte
     await expect(page).toHaveURL(paymentPath);
     const csrf=await page.request.post(`/api/booking/planner/${booking.public_id}/`,{headers:{origin:'https://foreign.example'},data:{}});expect(csrf.status()).toBe(403);
     const old=await page.request.get(`/booking/manage/${randomBytes(32).toString('base64url')}/`,{maxRedirects:0});expect(old.status()).toBe(303);
-    await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=2');await page.getByRole('link',{name:'Start a bespoke request'}).click();
+    await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=2');
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+    await page.getByRole('button',{name:'Start a bespoke request',exact:true}).click();
     await page.getByLabel('Booker email').fill(email);await expect(page.locator('[data-booker-verification]')).toHaveAttribute('data-verified','true');
     const otherAccount=(await db.query('INSERT INTO booker_accounts DEFAULT VALUES RETURNING id')).rows[0].id;
     const otherContext=await context.browser()!.newContext();
@@ -158,7 +162,8 @@ test('an already verified mobile remains sufficient when an unverified email is 
   let deliveries=0;
   await page.route('**/api/booker/request-code/**',route=>{deliveries++;return route.fulfill({status:503,json:{error:'Unexpected delivery'}});});
   await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=2');
-  await page.getByRole('link',{name:'Start a bespoke request'}).click();
+  await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
+  await page.getByRole('button',{name:'Start a bespoke request',exact:true}).click();
   await page.getByLabel('Mobile number',{exact:true}).fill('+447700900222');
   await page.getByLabel('Booker email').fill('unverified@example.test');
   await page.getByLabel('Message to Olrig Bank (optional)').focus();
