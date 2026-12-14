@@ -25,17 +25,27 @@ function terminal() {
   output.isTTY = true;
   return { input, ask: makePrompter(input, output), printed: () => printed };
 }
-test('ordinary prompts survive readline redraws and retain their label while typing', async () => {
-  const t = terminal();
-  const label = 'Target (development / production): ';
-  const answer = t.ask(label);
-  // Readline clears the line before painting its prompt. The label must occur
-  // after that clearing sequence, rather than only before question() is called.
-  assert.ok(t.printed().slice(t.printed().lastIndexOf('\x1b[0J')).includes(label));
-  t.input.write('development');
-  assert.ok(t.printed().includes(label));
-  t.input.write('\r');
-  assert.equal(await answer, 'development');
+test('ordinary prompts retain their label in plain and redraw-capable terminals', async () => {
+  const previousTerm = process.env.TERM;
+  try {
+    for (const term of ['dumb', 'xterm']) {
+      process.env.TERM = term;
+      const t = terminal();
+      const label = 'Target (development / production): ';
+      const answer = t.ask(label);
+      // Plain terminals do not emit a clearing sequence. In other terminals,
+      // the label must survive the latest redraw, including while typing.
+      const latestPaint = () => t.printed().slice(Math.max(0, t.printed().lastIndexOf('\x1b[0J')));
+      assert.ok(latestPaint().includes(label), term);
+      t.input.write('development');
+      assert.ok(latestPaint().includes(label), term);
+      t.input.write('\r');
+      assert.equal(await answer, 'development');
+    }
+  } finally {
+    if (previousTerm === undefined) delete process.env.TERM;
+    else process.env.TERM = previousTerm;
+  }
 });
 
 test('secret prompts suppress typed secrets, including terminal paste, and cancellation restores input', async () => {

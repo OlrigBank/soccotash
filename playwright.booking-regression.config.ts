@@ -39,7 +39,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `npm --prefix site run dev -- --host 127.0.0.1 --port ${developmentPort}`,
+    command: `npm --prefix site run dev -- --ignore-lock --host 127.0.0.1 --port ${developmentPort}`,
     url: target.origin,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

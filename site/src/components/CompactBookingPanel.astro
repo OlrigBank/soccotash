@@ -176,7 +176,7 @@ if (propertyId && !fixedProperty) {
     {quickCheck ? (<>
         <div class="compact-booking-field compact-booking-quick-result" data-compact-quick-total>
           <span>Total</span>
-          <strong data-compact-quick-total-value>£0</strong>
+          <strong data-compact-quick-total-value>—</strong>
           <small data-compact-total-unchecked>Not yet checked</small>
         </div>
     </>) : null}
@@ -195,13 +195,14 @@ if (propertyId && !fixedProperty) {
             <summary><span>Stay</span><strong data-compact-stay-name>{fixedProperty?.name || 'Find a suitable stay'}</strong></summary>
             <ul class="compact-stay-options" aria-label="Choose a stay">
               {properties.map((stay) => (
-                <li><a href={`/listings/${stay.listingSlug}/`} data-compact-stay-link={stay.id}>
+                <li><button type="button" data-compact-stay-link={stay.id}>
                   {stay.name}
-                </a></li>
+                </button></li>
               ))}
             </ul>
           </details>
           </>)}
+          {!requestPage && <a class="compact-stay-explore" data-compact-stay-explore href={fixedProperty ? `/listings/${fixedProperty.listingSlug}/` : "/listings/"}>Explore stay</a>}
           <div class="compact-stay-parameters" data-stay-parameters hidden>
             <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/></svg><span data-stay-guests></span></span>
             <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5v16M22 9v12M2 16h20M4 10h6v6M10 12h10v4"/></svg><span data-stay-bedrooms></span></span>
@@ -235,7 +236,7 @@ if (propertyId && !fixedProperty) {
         <section class="compact-booking-result" data-compact-booking-result hidden aria-live="polite"></section>
       </div>
     ) : null}
-    <p class="compact-booking-panel__bespoke" data-compact-booking-bespoke hidden={!fixedBespoke}>
+    <p class="compact-booking-panel__bespoke" data-compact-booking-bespoke hidden={!fixedBespoke || quickCheck}>
       Tell us your preferred dates and party. This does not reserve or block the dates. Accommodation, availability and price require review.
     </p>
     <p id={`${idPrefix}-status`} class="compact-booking-panel__status" data-compact-booking-status role="status" aria-live="polite"></p>
@@ -749,15 +750,17 @@ if (propertyId && !fixedProperty) {
       const bespokeSummary = panel.querySelector<HTMLElement>('[data-stay-bespoke]');
       if (bespokeSummary) bespokeSummary.hidden = !isBespoke();
       if (stayName) stayName.textContent = selected?.name || 'Find a suitable stay';
-      panel.querySelectorAll<HTMLAnchorElement>('[data-compact-stay-link]').forEach((link) => {
+      const explore = panel.querySelector<HTMLAnchorElement>('[data-compact-stay-explore]');
+      if (explore) {
+        const params = new URLSearchParams(new FormData(form) as unknown as Record<string, string>);
+        if (arrival.value && departure.value) params.set('quickCheck', 'checked');
+        explore.href = selected ? `/listings/${selected.listingSlug}/?${params}` : '/listings/';
+        explore.setAttribute('aria-label', selected ? `Explore stay — ${selected.name}` : 'Explore stays');
+      }
+      panel.querySelectorAll<HTMLButtonElement>('[data-compact-stay-link]').forEach((link) => {
         const stay = configured.find((item) => item.id === link.dataset.compactStayLink);
         if (!stay) return;
-        const params = new URLSearchParams(new FormData(form) as unknown as Record<string, string>);
-        params.set('propertyId', stay.id);
-        if (arrival.value && departure.value) params.set('quickCheck', 'checked');
-        link.href = `/listings/${stay.listingSlug}/?${params.toString()}`;
-        if (stay.id === property.value) link.setAttribute('aria-current', 'true');
-        else link.removeAttribute('aria-current');
+        link.setAttribute('aria-pressed', String(stay.id === property.value));
       });
     };
     if (panel.querySelector('[data-stay-parameters]')) {
@@ -772,7 +775,7 @@ if (propertyId && !fixedProperty) {
     }
     const resetTotal = () => {
       if (quickTotal) quickTotal.hidden = false;
-      if (quickTotalValue) quickTotalValue.textContent = '£0';
+      if (quickTotalValue) quickTotalValue.textContent = '—';
       const unchecked = panel.querySelector<HTMLElement>('[data-compact-total-unchecked]');
       if (unchecked) unchecked.hidden = false;
     };
@@ -841,7 +844,7 @@ if (propertyId && !fixedProperty) {
     };
     const updateMode = (preserveDates = false) => {
       const bespoke = isBespoke();
-      bespokeMessage.hidden = !bespoke;
+      bespokeMessage.hidden = !bespoke || Boolean(quickTotal);
       submit.textContent = bespoke ? 'Start a bespoke request' : (panel.dataset.submitLabel || 'Check availability');
       if (!preserveDates && arrival.value && departure.value && departure.value < addDays(arrival.value, minimumNights())) {
         departure.value = '';
@@ -851,7 +854,7 @@ if (propertyId && !fixedProperty) {
       }
       clearResult();
     };
-    const renderSuggestedResult = (guestTotalPence: number, currency = 'GBP') => {
+    const renderSuggestedResult = (guestTotalPence: number, currency = 'GBP', requiresReview = false) => {
       updateStayLinks();
       if (quickTotal && quickTotalValue) {
         quickTotalValue.textContent = money(guestTotalPence, currency);
@@ -860,7 +863,7 @@ if (propertyId && !fixedProperty) {
         quickTotal.hidden = false;
       }
       checkedHref = continuationHref();
-      submit.textContent = 'Book';
+      submit.textContent = requiresReview ? 'Request to book' : 'Book';
       if (quickMessage) quickMessage.textContent = "You won't be charged yet.";
       result.hidden = true;
     };
@@ -870,6 +873,7 @@ if (propertyId && !fixedProperty) {
         renderSuggestedResult(
           Number(body.estimatedPricing.guestTotalPence || 0),
           body.estimatedPricing.currency || 'GBP',
+          true,
         );
         return;
       }
@@ -891,7 +895,7 @@ if (propertyId && !fixedProperty) {
     };
     const renderQuote = (body: QuoteResponse) => {
       if (quickTotal) {
-        renderSuggestedResult(Number(body.guestTotalPence || 0), body.currency || 'GBP');
+        renderSuggestedResult(Number(body.guestTotalPence || 0), body.currency || 'GBP', Boolean(body.hostDecisionRequired || body.reviewReason || body.automaticOffer === false));
         const guidance = [body.reviewReason || '', ...(body.restrictions || []), ...(body.warnings || [])].filter(Boolean);
         if (guidance.length) status.textContent = guidance.join(' ');
         return;
@@ -957,6 +961,9 @@ if (propertyId && !fixedProperty) {
           selection: continuationHref(),
           quote: quote ? {
             pricingAvailable: quote.pricingAvailable,
+            automaticOffer: quote.automaticOffer,
+            hostDecisionRequired: quote.hostDecisionRequired,
+            reviewReason: quote.reviewReason,
             guestTotalPence: quote.guestTotalPence,
             currency: quote.currency,
             estimatedPricing: quote.estimatedPricing,
@@ -1039,6 +1046,22 @@ if (propertyId && !fixedProperty) {
       if ((arrival.value && departure.value) || savedParams || query.get('quickCheck') === 'checked') form.requestSubmit();
     };
 
+    panel.querySelectorAll<HTMLButtonElement>('[data-compact-stay-link]').forEach((option) => {
+      option.addEventListener('click', () => {
+        const selectedId = option.dataset.compactStayLink || '';
+        if (property.value === selectedId) {
+          if (stayMenu) stayMenu.open = false;
+          stayMenu?.querySelector('summary')?.focus();
+          return;
+        }
+        property.value = selectedId;
+        // A stay change preserves the party the visitor is currently comparing.
+        guestsEdited = true;
+        if (stayMenu) stayMenu.open = false;
+        property.dispatchEvent(new Event('change', { bubbles: true }));
+        stayMenu?.querySelector('summary')?.focus();
+      });
+    });
     stayMenu?.addEventListener('toggle', () => {
       if (!stayMenu.open) return;
       if (mobileDock) closeMobileSheet(true);
@@ -1145,8 +1168,14 @@ if (propertyId && !fixedProperty) {
         if (isBespoke()) {
           checkedQuote = { pricingAvailable: false, administratorPriced: true };
           status.textContent = 'Accommodation, availability and price require review. Your dates are not reserved.';
-          result.append(continueLink('Start a bespoke request'));
-          result.hidden = false;
+          if (quickTotal) {
+            checkedHref = continuationHref();
+            bespokeMessage.hidden = true;
+            result.hidden = true;
+          } else {
+            result.append(continueLink('Start a bespoke request'));
+            result.hidden = false;
+          }
           window.olrigAnalytics?.track('compact_booking_result', { ...safeAnalytics, result: 'bespoke' });
           return;
         }
@@ -1253,7 +1282,7 @@ if (propertyId && !fixedProperty) {
 
 <style>
   .compact-booking-panel {
-    padding: clamp(1rem, 3vw, 1.4rem);
+    padding: 1rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
     background: var(--panel-bg);
@@ -1351,13 +1380,18 @@ if (propertyId && !fixedProperty) {
   .compact-booking-quick-result[hidden] { display: none; }
   .compact-booking-quick-result > :is(span, label) { color: var(--muted); font-size: 0.78rem; font-weight: 700; }
   .compact-booking-quick-result > :is(strong, a) { overflow: hidden; font-size: 0.92rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-  .compact-booking-stay { position: relative; }
-  .compact-booking-stay summary { display: grid; gap: 0.2rem; min-height: 44px; cursor: pointer; font-size: 0.92rem; }
+  .compact-booking-stay { position: relative; gap: 0; padding-block: 0.25rem; }
+  .compact-booking-stay > details { padding-right: 5.5rem; }
+  .compact-stay-explore { position: absolute; top: 0.25rem; right: 0.6rem; display: flex; align-items: center; min-height: 44px; font-size: 0.75rem; color: var(--ink); text-underline-offset: 0.15em; }
+  @media (max-width: 699px) {
+    .compact-booking-panel--mobile-dock .compact-stay-explore { top: 0.15rem; }
+  }
+  .compact-booking-stay summary { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; min-height: 44px; cursor: pointer; font-size: 0.92rem; }
   .compact-booking-stay summary span { color: var(--muted); font-size: 0.78rem; font-weight: 700; }
   .compact-booking-stay summary strong::after { content: ' ▾'; }
   .compact-stay-options { position: absolute; z-index: 7; top: 100%; left: 0; width: min(19rem, calc(100vw - 2rem)); max-height: 45dvh; overflow-y: auto; margin: 0; padding: 0.4rem; list-style: none; border: 1px solid var(--line); border-radius: 0.55rem; background: #fff; box-shadow: var(--shadow); }
-  .compact-stay-options a { display: flex; align-items: center; min-height: 44px; padding: 0.45rem; color: var(--ink); }
-  .compact-stay-options a[aria-current] { font-weight: 800; background: var(--soft-accent); }
+  .compact-stay-options button { width: 100%; text-align: left; border: 0; background: transparent; font: inherit; display: flex; align-items: center; min-height: 44px; padding: 0.45rem; color: var(--ink); }
+  .compact-stay-options button[aria-pressed="true"] { font-weight: 800; background: var(--soft-accent); }
   .compact-guests--invalid > summary strong { color: #b42318; }
   .compact-guests--invalid > summary { border-color: #b42318; }
   .compact-booking-panel__status:empty { display: none; }
@@ -1421,7 +1455,7 @@ if (propertyId && !fixedProperty) {
   .compact-booking-panel__action .button { width: 100%; min-height: 44px; margin: 0; justify-content: center; }
   .compact-booking-panel__bespoke,
   .compact-booking-panel__status { margin: 0.9rem 0 0; }
-  .compact-booking-panel__status { color: var(--muted); }
+  .compact-booking-panel__status { color: var(--muted); margin-top: 0.4rem; }
   .compact-booking-panel[data-request-page] .compact-booking-stay { grid-column: span 2; }
   .compact-booking-panel[data-request-page] .compact-booking-stay select { font: inherit; }
   .compact-booking-panel[data-request-page] .compact-guests__popover { left: 0; right: auto; }
@@ -1465,7 +1499,7 @@ if (propertyId && !fixedProperty) {
       position: relative;
       z-index: 3;
       display: grid;
-      grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.9fr) minmax(5.25rem, 0.8fr);
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.9fr) minmax(5.5rem, 1fr);
       gap: 0.35rem;
       align-items: stretch;
     }
@@ -1486,26 +1520,26 @@ if (propertyId && !fixedProperty) {
     }
 
     .compact-booking-panel--mobile-dock :is(.compact-booking-date-trigger small, .compact-guests > summary > span) {
-      font-size: 0.62rem;
+      font-size: 0.7rem;
       line-height: 1;
     }
 
     .compact-booking-panel--mobile-dock :is(.compact-booking-date-trigger strong, .compact-guests > summary strong) {
-      font-size: 0.72rem;
+      font-size: 0.8rem;
       line-height: 1.1;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
     .compact-booking-panel--mobile-dock .compact-booking-panel__action {
-      grid-column: auto;
+      grid-column: 1 / -1;
     }
 
     .compact-booking-panel--mobile-dock .compact-booking-panel__action .button {
       min-height: 44px;
       padding: 0.35rem 0.45rem;
       border-radius: 0.4rem;
-      font-size: 0.72rem;
+      font-size: 0.8rem;
       line-height: 1.05;
     }
 
@@ -1518,18 +1552,23 @@ if (propertyId && !fixedProperty) {
     }
 
     .compact-booking-panel--mobile-dock .compact-booking-quick-result > :is(span, label) {
-      font-size: 0.62rem;
+      font-size: 0.7rem;
       line-height: 1;
     }
 
     .compact-booking-panel--mobile-dock .compact-booking-quick-result > :is(strong, a, select) {
-      font-size: 0.72rem;
+      font-size: 0.8rem;
       line-height: 1.1;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
-    .compact-booking-panel--mobile-dock .compact-booking-stay { grid-column: span 2; }
+    .compact-booking-panel--mobile-dock .compact-booking-date-trigger { width: 100%; height: 100%; }
+    .compact-booking-panel--mobile-dock .compact-stay-parameters:not([hidden]) { display: flex; gap: 0.3rem 0.6rem; }
+    .compact-booking-panel--mobile-dock .compact-booking-panel__action .button { height: 100%; }
+    .compact-booking-panel--mobile-dock .compact-booking-stay { padding-block: 0.15rem; gap: 0; }
+    .compact-booking-panel--mobile-dock .compact-booking-panel__status { margin-top: 0.4rem; }
+
     .compact-booking-panel--mobile-dock :is(.compact-date-calendar, .compact-guests__popover) {
       position: fixed;
       top: auto;
@@ -1551,7 +1590,7 @@ if (propertyId && !fixedProperty) {
     .compact-booking-panel--mobile-dock .compact-booking-response { color: #fff; font-size: 0.8rem; }
     .compact-booking-panel--mobile-dock .compact-booking-panel__status { color: #fff; }
     .compact-booking-panel--mobile-dock .compact-stay-options { top: auto; bottom: calc(100% + 0.4rem); }
-    .compact-booking-panel--mobile-dock .compact-booking-stay summary { font-size: 0.72rem; }
+    .compact-booking-panel--mobile-dock .compact-booking-stay summary { font-size: 0.8rem; }
     .compact-booking-panel--mobile-dock .compact-guests__popover {
       top: auto;
     }
@@ -1633,11 +1672,11 @@ if (propertyId && !fixedProperty) {
 </style>
 
 <style>
-.compact-stay-parameters {display:flex; flex-wrap:wrap; gap:.3rem .6rem; margin-top:.3rem; font-size:.72rem; color:var(--ink);}
+.compact-stay-parameters {display:flex; flex-wrap:wrap; gap:.2rem .6rem; margin-top:0; font-size:.72rem; color:var(--ink);}
 .compact-stay-parameters[hidden], .compact-stay-bespoke[hidden] {display:none;}
 .compact-stay-parameters > span {display:inline-flex; align-items:center; gap:.25rem; min-width:0;}
 .compact-stay-parameters svg {width:1rem; height:1rem; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.6;}
-.compact-stay-bespoke {margin:.3rem 0 0; font-size:.72rem;}
+.compact-stay-bespoke {margin:0; font-size:.72rem;}
 @media(max-width:699px) {
  .compact-booking-panel--mobile-dock .compact-stay-parameters {font-size:.65rem; gap:.25rem .4rem;}
 
@@ -1647,7 +1686,7 @@ if (propertyId && !fixedProperty) {
 </style>
 
 <style>
-.compact-booking-panel .compact-booking-form[data-quick-check] {grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(5.25rem,.9fr);}
+.compact-booking-panel .compact-booking-form[data-quick-check] {gap:0.35rem;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) minmax(5.25rem,.9fr);}
 .compact-booking-panel .compact-booking-form[data-quick-check] .compact-booking-date-picker {grid-column:1; grid-row:1;}
 .compact-booking-panel .compact-booking-form[data-quick-check] .compact-guests {grid-column:2; grid-row:1;}
 .compact-booking-panel .compact-booking-form[data-quick-check] [data-compact-quick-total] {grid-column:3; grid-row:1;}
@@ -1655,4 +1694,18 @@ if (propertyId && !fixedProperty) {
 .compact-booking-panel .compact-booking-form[data-quick-check] .compact-booking-panel__action {grid-column:3; grid-row:2;}
 [data-compact-total-unchecked] {font-size:.65rem; line-height:1.15; color:var(--muted);}
 [data-compact-total-unchecked][hidden] {display:none;}
+  @media (max-width: 699px) {
+    .compact-booking-panel--mobile-dock [data-compact-total-unchecked] {
+      position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap;
+    }
+    .compact-booking-panel .compact-booking-form[data-quick-check] .compact-booking-stay { grid-column: 1 / -1; grid-row: 2; }
+    .compact-booking-panel .compact-booking-form[data-quick-check] .compact-booking-panel__action { grid-column: 1 / -1; grid-row: 3; }
+  }
+  @media (max-width: 359px) {
+    .compact-booking-panel--mobile-dock .compact-booking-date-trigger { padding-inline: 0.3rem; }
+    .compact-booking-panel--mobile-dock .compact-booking-date-trigger > span + span { padding-left: 0.25rem; }
+    .compact-booking-panel--mobile-dock .compact-booking-date-trigger small { font-size: 0.65rem; white-space: nowrap; }
+    .compact-booking-panel--mobile-dock .compact-booking-date-trigger strong { font-size: 0.7rem; white-space: nowrap; }
+  }
 </style>
