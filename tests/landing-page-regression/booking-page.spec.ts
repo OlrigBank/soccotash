@@ -24,7 +24,7 @@ async function openDates(page: Page) {
   await expect(page.locator('[data-compact-calendar-months]')).toHaveAttribute('aria-busy', 'false');
 }
 async function continueToDetails(page: Page) {
-  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue to your details', exact: true }).click();
   await expect(page.getByRole('form', { name: 'Booking request' })).toBeFocused();
 }
 async function noOverflow(page: Page) {
@@ -94,7 +94,7 @@ test('two-month picker selects across months and navigates across the year bound
 
 test('availability errors, retry and refreshed conflicts preserve selected dates', async ({ page }) => {
   await page.goto(url);
-  await expect(page.getByRole('button', { name: 'Book', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to your details', exact: true })).toBeVisible();
   await page.route('**/api/availability/**', route => route.fulfill({ status: 503, json: { error: 'Offline fixture' } }));
   await openDates(page);
   await expect(page.locator('[data-compact-calendar-availability]')).toContainText('could not be loaded');
@@ -118,8 +118,11 @@ test('changing stay rejects obsolete calendar responses', async ({ page }) => {
   });
   await page.locator('[data-compact-date-trigger]').click();
   await expect(page.locator('[data-compact-calendar-months]')).toHaveAttribute('aria-busy', 'true');
-  // Native select operation while the separate date pop-up is open.
-  await page.getByRole('combobox', { name: 'Stay', exact: true }).selectOption('whole-property');
+  // Close the picker before opening the shared stay menu; its response remains pending.
+  await page.locator('[data-compact-date-calendar]').press('Escape');
+  await page.locator('[data-compact-stay-menu] summary').click();
+  await page.locator('[data-compact-stay-link="whole-property"]').click();
+  await page.locator('[data-compact-date-trigger]').click();
   await expect(page.locator('[data-compact-calendar-months]')).toHaveAttribute('aria-busy', 'false');
   release();
   await expect(page.locator('[data-date="2026-10-19"]')).toBeEnabled();
@@ -371,4 +374,62 @@ test('new code verification hides obsolete controls and expiry restores the veri
   await expect(page.locator('[data-verification-status]')).toContainText('expired');
   await expect(page.locator('[data-send-code]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue to review' })).toBeDisabled();
+});
+
+
+test('mobile in-page stay check has a spacious dialog and cancels partial date changes', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 700, 'Mobile dialog behaviour');
+  await page.goto(url);
+  await expect(page.locator(panel)).not.toHaveClass(/mobile-dock/);
+  const formBounds = await page.locator('[data-compact-booking-form]').boundingBox();
+  const dateBounds = await page.locator('[data-compact-date-trigger]').boundingBox();
+  expect(dateBounds!.width).toBeGreaterThan(formBounds!.width - 2);
+  await openDates(page);
+  const dialog = page.getByRole('dialog', { name: 'Choose arrival and departure' });
+  await expect(dialog).toBeVisible();
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  await expect(page.getByRole('button', { name: 'Close date selection', exact: true })).toBeFocused();
+  await page.locator('[data-date="2026-10-22"]').click();
+  await page.getByRole('button', { name: 'Close date selection', exact: true }).click();
+  await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-19');
+  await expect(page.locator('[name="departure"]')).toHaveValue('2026-10-23');
+  await expect(page.locator('[data-compact-date-trigger]')).toBeFocused();
+  await openDates(page);
+  await page.locator('[data-date="2026-10-22"]').click();
+  await page.locator('[data-date="2026-10-24"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-compact-quick-total-value]')).toHaveText('—');
+  await expect(page.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
+  await page.locator('[data-compact-booking-submit]').click();
+  await page.getByRole('button', { name: 'Continue to your details', exact: true }).click();
+  await expect(page.locator('[data-booking-contact]')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit stay', exact: true }).click();
+  await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-22');
+  await expect(page.locator('[name="departure"]')).toHaveValue('2026-10-24');
+  await page.locator('[data-compact-stay-menu] summary').click();
+  await page.locator('[data-compact-stay-link="cottage"]').click();
+  await expect(page.locator('[data-compact-stay-name]')).toHaveText('Cottage at Olrig Bank');
+  await expect(page.locator('[name="propertyId"]')).toHaveValue('cottage');
+  await noOverflow(page);
+});
+
+
+test('exploring a stay from the request editor carries dates and guests to its listing', async ({ page }) => {
+  await page.goto(url);
+  await continueToDetails(page);
+  await page.getByRole('button', { name: 'Edit stay', exact: true }).click();
+  await page.locator('[data-compact-stay-menu] summary').click();
+  await page.locator('[data-compact-stay-link="cottage"]').click();
+  const explore = page.getByRole('link', { name: 'Explore stay — Cottage at Olrig Bank', exact: true });
+  await explore.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/listings\/cottage\//);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get('arrival')).toBe('2026-10-19');
+  expect(params.get('departure')).toBe('2026-10-23');
+  expect(params.get('adults')).toBe('6');
+  await expect(page.locator('[name="propertyId"]')).toHaveValue('cottage');
+  await noOverflow(page);
 });

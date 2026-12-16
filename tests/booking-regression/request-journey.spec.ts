@@ -137,7 +137,7 @@ test('standard bookings continue from verified details and edit the same booking
   await page.locator(`[data-date="${arrival}"]`).click();
   await page.locator(`[data-date="${nextDeparture.toISOString().slice(0, 10)}"]`).click();
   await page.locator('[data-compact-booking-form] button[type="submit"]').click();
-  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue to your details', exact: true }).click();
   await expect(page.getByLabel('Booker name')).toHaveValue('Taylor Updated');
   await page.getByRole('button', { name: 'Save and continue to payment' }).click();
   await expect(page).toHaveURL(paymentUrl);

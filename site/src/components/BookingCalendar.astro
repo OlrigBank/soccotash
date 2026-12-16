@@ -13,7 +13,7 @@ const { journey, startStep = 'details' } = Astro.props;
   </ol>
   <div data-stay-editor>
   <CompactBookingPanel source="booking" requestPage={true} quickCheck={true} autoSelectProperty={true} heading="Check your stay" idPrefix="request-stay" initialSelection={journey || undefined} bookingReference={journey?.reference} initialStep={startStep} />
-  <p class="booking-note">Check the total, then choose Book to enter your details. Your request does not confirm a booking or take payment.</p>
+  <p class="booking-note">Check the total, then choose Continue to your details. Your request does not confirm a booking or take payment.</p>
   </div>
   <section class="booking-stay-summary" data-stay-summary hidden aria-label="Your stay">
     <p data-stay-summary-text></p>
@@ -158,7 +158,7 @@ const { journey, startStep = 'details' } = Astro.props;
     submitReview.replaceChildren();
     const summary = document.createElement('p');
     const { selection, quote } = state;
-    const stay = panel?.querySelector<HTMLSelectElement>('[name="propertyId"]')?.selectedOptions[0]?.textContent || 'Your stay';
+    const stay = panel?.querySelector<HTMLElement>('[data-compact-stay-name]')?.textContent || 'Your stay';
     summary.textContent = `${stay} · ${dateLabel(selection.arrival)} – ${dateLabel(selection.departure)} · ${partyLabel(selection)}`;
     const total = document.createElement('strong');
     total.textContent = quote?.pricingAvailable ? `Total: ${money(Number(quote.guestTotalPence || 0))}`
@@ -196,7 +196,7 @@ const { journey, startStep = 'details' } = Astro.props;
     updateJourneyLabels();
     if (staySummaryText) {
       const selection = state.selection;
-      const stay = panel?.querySelector<HTMLSelectElement>('[name="propertyId"]')?.selectedOptions[0]?.textContent || 'Your stay';
+      const stay = panel?.querySelector<HTMLElement>('[data-compact-stay-name]')?.textContent || 'Your stay';
       staySummaryText.textContent = `${stay} · ${dateLabel(selection.arrival)} – ${dateLabel(selection.departure)} · ${partyLabel(selection)} · ${state.quote?.pricingAvailable ? `Total: ${money(Number(state.quote.guestTotalPence || 0))}` : state.quote?.estimatedPricing ? `Estimated total: ${money(Number(state.quote.estimatedPricing.guestTotalPence || 0))}` : 'Price to be agreed'}`;
     }
     if (checkStatus) checkStatus.textContent = check.checking ? 'Checking the latest availability and price…'

@@ -91,7 +91,7 @@ test('the suggested stay confirms availability without exposing quote details', 
   assert.match(compactPanel, /for \(const candidate of candidates\)/);
   assert.doesNotMatch(compactPanel, /continueLink\('Reserve'\)/);
   assert.match(compactPanel, /quickTotalValue\.textContent = money\(guestTotalPence, currency\)/);
-  assert.match(compactPanel, /submit\.textContent = 'Book'/);
+  assert.match(compactPanel, /submit\.textContent = requestPage \? 'Continue to your details' : 'Book'/);
   assert.match(compactPanel, /result\.hidden = true/);
   assert.match(compactPanel, /if \(quickTotal && body\.estimatedPricing\)/);
   assert.match(compactPanel, /renderSuggestedResult\([\s\S]*body\.estimatedPricing\.guestTotalPence/);

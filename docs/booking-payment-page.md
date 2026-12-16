@@ -85,3 +85,43 @@ leave the bank route available when its account details are configured.
 - Browser verification used disposable local bookings and dummy account
   details. It did not initiate a real transfer, charge a card, contact a
   customer, or exercise a live Stripe account.
+
+
+## Payment method availability
+
+Set `BOOKING_CARD_PAYMENTS_ENABLED=false` to hide credit/debit card payment and
+reject card-checkout submissions, even if Stripe credentials are configured.
+Set it to `true` to permit card payments when both `STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET` are present. An unset flag retains the previous enabled
+behaviour; the example environment explicitly disables card payments.
+
+`BOOKING_BANK_TRANSFER_ENABLED=false` hides/disables bank transfer. Its default
+is enabled, and valid `BOOKING_BANK_PAYEE`, `BOOKING_BANK_SORT_CODE` and
+`BOOKING_BANK_ACCOUNT_NUMBER` are also required. Docker Compose passes both flags
+to the service; recreate/restart the application after changing its environment.
+These settings do not disable Stripe webhook processing for existing payments.
+
+Only available methods render. With both, the existing choice is shown. With one,
+the method selector is omitted and wording reads, for example, “The deposit of
+£200.00 is payable by bank transfer.” The same rule uses “full payment” or
+“remaining balance” according to the existing payment schedule. A stale method
+URL falls back to an available method. With neither, a single unavailable state
+links the customer back to their booking messages through the existing navigation.
+
+UI pattern: **Available payment methods** — custom conditional presentation using
+native links, forms and buttons. A single method displays its form directly.
+
+Verification: build and Astro check passed (zero errors/warnings, three existing
+hints). Payment layout Playwright suite passed 12 tests at 390 × 844,
+768 × 1024 and 1440 × 900: both/single/no methods, stage wording, stale method URL,
+direct disabled-card submission, checkbox validation and continuation states.
+Chrome DevTools inspected the rebuilt disposable application at phone/tablet/
+desktop widths: bank-only offer acceptance, accessible names, visible focus,
+no document overflow and no console errors. Mobile Lighthouse: Accessibility,
+Best Practices and Agentic Browsing 100; SEO 66 because private booking pages
+intentionally block indexing. Report: `/tmp/payment-method-lighthouse`.
+No live provider, customer notification or real payment was used.
+Bank-only offered-booking guidance was also checked in three additional passing
+Playwright runs. Local development `.env` now sets card payments to false and
+the local Compose service was recreated to apply it. No production environment
+was changed.
