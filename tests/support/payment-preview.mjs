@@ -24,10 +24,10 @@ try {
   for (const [type, action] of [['deposit_percentage', { percentage: 20 }], ['initial_payment_deadline', { days: 7 }], ['balance_payment_deadline', { days: 42 }]]) {
     await fixtureDatabase.database.query('INSERT INTO pricing_rules(plan_id,type,name,action,position) VALUES($1,$2,$2,$3::jsonb,(SELECT COALESCE(MAX(position),0)+10 FROM pricing_rules WHERE plan_id=$1))', [plan, type, JSON.stringify(action)]);
   }
-  for (const state of ['payment_pending', 'pending', 'offered', 'confirmed', 'cancelled', 'payment_reported', 'balance']) {
+  for (const state of ['payment_pending', 'pending', 'offered', 'confirmed', 'cancelled', 'payment_reported', 'balance', 'full_payment']) {
     const fixture = await createReservationFixture();
     fixtures.set(state, fixture);
-    await fixture.setStatus(state === 'balance' ? 'confirmed' : state);
+    await fixture.setStatus(state === 'balance' ? 'confirmed' : state === 'full_payment' ? 'payment_pending' : state);
     await fixture.database.query(`UPDATE provisional_bookings SET guest_name='Alex Example',
       guest_email='alex@example.test',guest_telephone='+44 7700 900123',property_id='cottage',
       deposit_due_at=NOW()+INTERVAL '7 days' WHERE id=$1`, [fixture.booking.id]);
@@ -39,12 +39,15 @@ try {
         state === 'confirmed' ? 'full_payment' : 'deposit', state === 'confirmed' ? 100000 : 20000,
         state === 'payment_reported' ? 'reported' : 'verified', state === 'payment_reported' ? null : new Date()]);
     }
+    if (state === 'full_payment') await fixture.database.query('UPDATE provisional_bookings SET deposit_pence=100000,balance_due_pence=0,balance_due_on=NULL WHERE id=$1', [fixture.booking.id]);
     if (state === 'confirmed') await fixture.database.query('UPDATE provisional_bookings SET deposit_pence=100000,balance_due_pence=0,balance_due_on=NULL WHERE id=$1', [fixture.booking.id]);
   }
   const { handler } = await import('../../site/dist/server/entry.mjs');
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1:8083');
     if (url.pathname === '/__payment-preview/') {
+      process.env.BOOKING_CARD_PAYMENTS_ENABLED = url.searchParams.get('card') === 'disabled' ? 'false' : 'true';
+      process.env.BOOKING_BANK_TRANSFER_ENABLED = url.searchParams.get('bank') === 'disabled' ? 'false' : 'true';
       const fixture = fixtures.get(url.searchParams.get('state') || 'payment_pending');
       if (!fixture) { response.writeHead(404); response.end('Unknown preview state'); return; }
       response.writeHead(303, {

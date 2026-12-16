@@ -31,7 +31,7 @@ for (const [index, entry] of ['/', '/listings/cottage/', '/book/'].entries()) {
     await panel.locator(`[data-date="${arrival}"]`).click();
     await panel.locator(`[data-date="${departure}"]`).click();
     await panel.locator('[data-compact-booking-form] button[type="submit"]').click();
-    await panel.getByRole('button', { name: 'Book', exact: true }).click();
+    await panel.getByRole('button', { name: entry === '/book/' ? 'Continue to your details' : 'Book', exact: true }).click();
     await expect(page).toHaveURL(/\/book\//);
     await expect(page.getByLabel('Booker name')).toBeVisible();
     await page.getByLabel('Booker name').fill('Public Journey');

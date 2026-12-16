@@ -36,7 +36,8 @@ for (const [slug, id, name] of [
     await expect(page.locator('.footer-book-direct')).toBeVisible();
     await expect(page.locator('.site-footer nav')).toBeVisible();
     await expect(page.locator('.site-footer .footer-contact')).toBeVisible();
-    await expect(page.locator('select[name="propertyId"]').first()).toHaveValue(id);
+    await expect(page.locator('[name="propertyId"]').first()).toHaveValue(id);
+    await expect(page.locator('[data-compact-stay-name]')).toHaveText(name);
   });
 }
 

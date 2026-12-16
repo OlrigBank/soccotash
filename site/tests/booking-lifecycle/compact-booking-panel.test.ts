@@ -17,7 +17,7 @@ test('compact booking panel uses authoritative availability and quote APIs', asy
   assert.match(component, /recommendation\.dataset\.name = selected\.name;/);
   assert.match(component, /recommendation\.dataset\.slug = selected\.listingSlug/);
   assert.match(component, /quickTotalValue\.textContent = money\(guestTotalPence, currency\)/);
-  assert.match(component, /submit\.textContent = 'Book'/);
+  assert.match(component, /submit\.textContent = requestPage \? 'Continue to your details' : 'Book'/);
   assert.match(component, /submit\.textContent = isBespoke\(\) \? 'Start a bespoke request'/);
   assert.match(component, /data-compact-quick-message/);
   assert.match(component, /quickMessage\.textContent = "You won't be charged yet\."/);

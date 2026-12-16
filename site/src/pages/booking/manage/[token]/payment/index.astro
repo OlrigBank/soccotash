@@ -51,7 +51,7 @@ if (Astro.request.method === 'POST') {
       error = result.error || 'Card checkout could not start.';
     } else if (!error) return Astro.redirect(`/booking/manage/${token}/payment/?method=bank${rejectedReport ? `&bankDetails=${rejectedReport.publicId}` : ''}`, 303);
   } else if (action === 'switch-to-bank') {
-    error = await switchToBankTransfer(token) || '';
+    error = !bankTransferDetails() ? 'Bank transfer details are temporarily unavailable.' : await switchToBankTransfer(token) || '';
     if (!error) return Astro.redirect(`/booking/manage/${token}/payment/?method=bank${rejectedReport ? `&bankDetails=${rejectedReport.publicId}` : ''}`, 303);
   } else error = 'Choose a payment method to continue.';
   offer = await getCustomerBookingPage(token, false) || offer;
@@ -61,7 +61,8 @@ const activeCheckout = await activeCheckoutAttempt(offer.bookingReference);
 const bank = bankTransferDetails();
 const card = stripeAvailable();
 const requestedMethod = Astro.url.searchParams.get('method');
-const selectedMethod = requestedMethod === 'bank' || (requestedMethod !== 'card' && !card && bank) ? 'bank' : 'card';
+const methodCount = Number(card) + Number(Boolean(bank));
+const selectedMethod = requestedMethod === 'bank' && bank ? 'bank' : card ? 'card' : bank ? 'bank' : null;
 const previewTerms = offer.bookingStatus === 'offered' ? await previewOfferPaymentTerms(token) : null;
 const terms = offer.paymentTermsSnapshot || previewTerms;
 const reviewKey = previewTerms && offer.offerId ? paymentReviewKey(offer.offerId, previewTerms) : '';
@@ -88,7 +89,7 @@ const date = (value: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'm
 const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' && offer.bookingStatus !== 'confirmed'
   ? 'Your card payment is being checked. The reservation will update when Stripe confirms payment.'
   : Astro.url.searchParams.get('checkout') === 'cancelled'
-    ? 'Card checkout was cancelled. You can try again or choose bank transfer.' : '';
+    ? methodCount > 1 ? 'Card checkout was cancelled. You can try again or choose bank transfer.' : selectedMethod === 'bank' ? 'Card checkout was cancelled. You can pay by bank transfer.' : 'Card checkout was cancelled.' : '';
 ---
 <BookerLayout title={`Payment · ${propertyName}`} description="Review your booking and choose how to pay." showSidebar={false}>
   <div class:list={['payment-page', { 'has-payment-bar': due && !reported }]}>
@@ -105,7 +106,7 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
     {checkoutMessage && <p class="payment-alert" role="status">{checkoutMessage}</p>}
     {due && !reported && <div class="payment-mobile-bar" aria-label="Payment due">
       <div><small>{stageLabel} due</small><strong>{money(amountPence)}</strong></div>
-      <a href="#methods-heading">Choose payment method</a>
+      <a href="#methods-heading">{methodCount > 1 ? 'Choose payment method' : 'View payment details'}</a>
     </div>}
     <div class="payment-layout"><div class="payment-main payment-panel">
       {awaitingOffer && <section class="payment-state" aria-labelledby="review-heading"><h2 id="review-heading">Your request is being reviewed</h2>
@@ -114,12 +115,13 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
       {offerReady && !previewTerms && <p class="payment-alert" role="status">Payment details are temporarily unavailable. Please contact Olrig Bank through your booking messages.</p>}
       {retryPayment && <p class="payment-alert" role="status">The previous transfer has not been verified. Read <a href={`/booking/manage/${token}/messages/`}>Olrig Bank’s message</a> and check with your bank before paying again. Your accepted reservation details and terms are unchanged.</p>}
       {due && !reported && <section aria-labelledby="methods-heading"><h2 id="methods-heading">Payment details</h2>
-        <p>Choose how to pay the {stageLabel.toLowerCase()} of <strong>{money(amountPence)}</strong>.</p>
-        <nav class="payment-methods" aria-label="Payment method">
+        <p>{methodCount > 1 ? 'Choose how to pay the ' : 'The '}{stageLabel.toLowerCase()} of <strong>{money(amountPence)}</strong>{methodCount > 1 ? '.' : selectedMethod === 'bank' ? ' is payable by bank transfer.' : selectedMethod === 'card' ? ' is payable by credit or debit card.' : ' is due.'}</p>
+        {methodCount === 0 && <p class="payment-unavailable" role="status">Payment is temporarily unavailable. Please contact Olrig Bank through your booking messages.</p>}
+        {methodCount > 1 && <nav class="payment-methods" aria-label="Payment method">
           <a href="?method=card#methods-heading" aria-current={selectedMethod === 'card' ? 'true' : undefined}><span aria-hidden="true">▣</span> Credit or debit card</a>
           <a href="?method=bank#methods-heading" aria-current={selectedMethod === 'bank' ? 'true' : undefined}><span aria-hidden="true">▥</span> Bank transfer</a>
-        </nav>
-        <div class="payment-method-content">
+        </nav>}
+        {selectedMethod && <div class="payment-method-content">
           {selectedMethod === 'card' ? <article class="payment-method" aria-label="Credit or debit card">
             <p>Pay securely with Stripe. Available cards and wallets appear at checkout.</p>
             {card ? <form method="post"><input type="hidden" name="action" value="card-checkout" />
@@ -143,7 +145,7 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
                   <button class="payment-primary" type="submit">Report bank transfer sent</button></form>
               </div> : <p class="payment-unavailable">Bank transfer details are temporarily unavailable. Please contact Olrig Bank through your booking messages.</p>}
           </article>}
-        </div>
+        </div>}
       </section>}
       {reported && <section class="payment-state" aria-labelledby="reported-heading"><h2 id="reported-heading">Bank transfer awaiting verification</h2><p>Olrig Bank will check for your payment. Your booking status will update after receipt is verified.</p></section>}
       {offer.bookingStatus === 'confirmed' && !balanceDue && <section class="payment-state"><h2>Reservation confirmed</h2><p>Your payment has been recorded. You can review the reservation and any remaining balance in your private booking area.</p></section>}
