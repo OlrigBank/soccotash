@@ -1,7 +1,7 @@
 # Request a stay panel trial — 16 December 2026
 
-Trial implementation agreed after reviewing the landing-page and request-page
-panels. No deployment or commit is included.
+Implementation agreed after reviewing the landing-page and request-page
+panels. Prepared on `feature/refine-request-a-stay`; no deployment is included.
 
 ## Behaviour and pattern names
 

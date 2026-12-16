@@ -51,12 +51,13 @@ test('Total stays above Book at every width, including after quote invalidation'
 
 test('booking-page selection changes and reloads keep the correct parameters', async ({ page }) => {
   await page.goto('/book/?propertyId=cottage');
-  const select = page.locator('select[name="propertyId"]');
   await expect(page.locator('[data-stay-bedrooms]')).toHaveText('2 bedrooms');
-  await select.selectOption('whole-property');
+  await page.locator('[data-compact-stay-menu] summary').click();
+  await page.locator('[data-compact-stay-link="whole-property"]').click();
   await expect(page.locator('[data-stay-bedrooms]')).toHaveText('6 bedrooms');
   await expect(page.locator('[data-stay-guests]')).toHaveText('Up to 12 guests');
-  await select.selectOption('bespoke-arrangement');
+  await page.locator('[data-compact-stay-menu] summary').click();
+  await page.locator('[data-compact-stay-link="bespoke-arrangement"]').click();
   await expect(page.locator('[data-stay-parameters]')).toBeHidden();
   await expect(page.locator('[data-stay-bespoke]')).toBeVisible();
   await page.goto('/listings/cottage/');

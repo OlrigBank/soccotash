@@ -42,7 +42,7 @@ test('date and guest sheets distinguish completed selections from cancellation',
 
   assert.match(component, /dateSnapshot = \{ arrival: arrival\.value, departure: departure\.value \}/);
   assert.match(component, /arrival\.value = dateSnapshot\.arrival[\s\S]*departure\.value = dateSnapshot\.departure/);
-  assert.match(component, /if \(mobileDock\) closeMobileSheet\(true\)[\s\S]*setCalendarOpen\(false\)/);
+  assert.match(component, /if \(mobileSheetMode\) closeMobileSheet\(true\)[\s\S]*setCalendarOpen\(false\)/);
   assert.match(component, /guestSnapshot = Object\.fromEntries/);
   assert.match(component, /input\.value = guestSnapshot\[input\.name\]/);
   assert.match(component, /data-compact-guests-done[\s\S]*closeMobileSheet\(true\)/);
