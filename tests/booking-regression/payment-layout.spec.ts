@@ -69,3 +69,32 @@ test('review, offer, confirmation and unavailable states retain one summary', as
   await page.goto('/__payment-preview/?state=payment_reported');
   await expect(page.getByRole('navigation', { name: 'Payment method', exact: true })).toHaveCount(0);
 });
+
+
+test('only enabled payment methods are shown with stage-specific guidance', async ({ page }) => {
+  for (const [state, stage] of [['offered', 'deposit'], ['payment_pending', 'deposit'], ['full_payment', 'full payment'], ['balance', 'remaining balance']]) {
+    await page.goto(`/__payment-preview/?state=${state}&card=disabled`);
+    await expect(page.getByRole('navigation', { name: 'Payment method', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('article', { name: 'Credit or debit card' })).toHaveCount(0);
+    await expect(page.locator('.payment-main')).toContainText(new RegExp(`The ${stage} of .* is payable by bank transfer`));
+    await expect(page.getByText('Card payment is temporarily unavailable.', { exact: true })).toHaveCount(0);
+    const url = new URL(page.url()); url.searchParams.set('method', 'card');
+    await page.goto(url.toString());
+    await expect(page.getByRole('article', { name: 'Bank transfer', exact: true })).toBeVisible();
+  }
+  await page.goto('/__payment-preview/?bank=disabled');
+  await expect(page.getByRole('navigation', { name: 'Payment method', exact: true })).toHaveCount(0);
+  await expect(page.locator('.payment-main')).toContainText('is payable by credit or debit card.');
+  await expect(page.getByRole('article', { name: 'Bank transfer', exact: true })).toHaveCount(0);
+  await page.goto('/__payment-preview/?bank=disabled&card=disabled');
+  await expect(page.getByRole('article', { name: 'Credit or debit card' })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Bank transfer', exact: true })).toHaveCount(0);
+  await expect(page.locator('.payment-main')).toContainText('Payment is temporarily unavailable.');
+});
+
+test('disabled card checkout rejects direct submissions', async ({ page }) => {
+  await page.goto('/__payment-preview/?card=disabled');
+  const response = await page.request.post(page.url(), { form: { action: 'card-checkout' }, headers: { Origin: new URL(page.url()).origin } });
+  expect(await response.text()).toContain('Card payment is temporarily unavailable.');
+  await expect(page.getByRole('article', { name: 'Bank transfer', exact: true })).toBeVisible();
+});

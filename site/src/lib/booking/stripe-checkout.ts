@@ -12,6 +12,7 @@ type CheckoutAttempt = {
 };
 
 export function bankTransferDetails() {
+  if (process.env.BOOKING_BANK_TRANSFER_ENABLED?.trim().toLowerCase() === 'false') return null;
   const payee = process.env.BOOKING_BANK_PAYEE?.trim() || '';
   const sortCode = process.env.BOOKING_BANK_SORT_CODE?.trim() || '';
   const accountNumber = process.env.BOOKING_BANK_ACCOUNT_NUMBER?.trim() || '';
@@ -20,7 +21,8 @@ export function bankTransferDetails() {
 }
 
 export function stripeAvailable() {
-  return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
+  return process.env.BOOKING_CARD_PAYMENTS_ENABLED?.trim().toLowerCase() !== 'false'
+    && Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
 }
 
 async function stripePost(path: string, body: URLSearchParams, idempotencyKey?: string) {

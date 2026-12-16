@@ -346,7 +346,7 @@ const conversationError = messageError || responseError;
           <p>Your booking remains confirmed while the transfer is reported and verified.</p>
         </div>
         <div class="customer-booking-payment-options">
-          {!adminPreview && <p><a href={`/booking/manage/${offer.bookingReference}/payment/`}>Choose card or bank transfer on the payment page</a></p>}
+          {!adminPreview && <p><a href={`/booking/manage/${offer.bookingReference}/payment/`}>View available payment methods on the payment page</a></p>}
           <article class="customer-booking-payment-option is-recommended">
             <span class="customer-booking-payment-badge">Available for first live bookings</span>
             <h4>Manual bank transfer</h4>
@@ -374,7 +374,7 @@ const conversationError = messageError || responseError;
             : <p>The remaining balance is {money(offer.balanceDuePence, offer.currency)} and is due by <strong>{offer.balanceDueOn ? dateLabel(offer.balanceDueOn) : 'the date agreed with Olrig Bank'}</strong>.</p>}
         </div>
         <div class="customer-booking-payment-options">
-          {!adminPreview && <p><a href={`/booking/manage/${offer.bookingReference}/payment/`}>Choose card or bank transfer on the payment page</a></p>}
+          {!adminPreview && <p><a href={`/booking/manage/${offer.bookingReference}/payment/`}>View available payment methods on the payment page</a></p>}
           <article class="customer-booking-payment-option is-recommended">
             <span class="customer-booking-payment-badge">Available for first live bookings</span>
             <h4>Manual bank transfer</h4>
