@@ -7,3 +7,7 @@ dist
 *.log
 .env
 .env.*
+
+# Test suites are checked in the full repository by CI. Their shared helpers
+# intentionally live outside the site-only production build context.
+tests
