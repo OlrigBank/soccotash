@@ -69,3 +69,12 @@ availability reads and payment writes. No external cron is required.
 
 The migrations are applied locally. No production migration, deployment or merge
 has been performed. GitHub Actions must also pass on the final PR commit.
+
+## Site-only CI dependency check
+
+The shared disposable-database helper resolves `pg` from `site/package.json`,
+so the booking access job needs only its existing site dependency installation.
+This was verified in the clean checkout with root `node_modules` absent:
+114 integration tests passed, Astro reported zero errors/warnings and the
+production build passed. Browser workflows continue to use the same helper and
+site-declared driver.
