@@ -48,8 +48,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     if (!Number.isInteger(pets) || pets < 0) {
       return Response.json({ error: 'Please check the guest and pet numbers.' }, { status: 400 });
     }
-    if (propertyId !== 'bespoke-arrangement' && (await getBlocks(propertyId, arrival, departure, journey?.id)).length) {
-      return Response.json({ error: 'Those dates are unavailable.' }, { status: 409 });
+    if ((await getBlocks(propertyId, arrival, departure, journey?.id)).length) {
+      return Response.json({ ...directOfferDecision({ propertyId, available: false }), error: 'Those dates are unavailable.' }, { status: 409 });
     }
 
     const occupancyAssessment = await assessPublishedOccupancy(propertyId, {
@@ -65,39 +65,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       channel: 'direct',
       cancellationPlan: 'flexible',
     };
-    const requiresHostAgreement = occupancyAssessment.result.outcome !== 'standard';
-    const publishedQuote = property.administratorPriced ? null : await getPublishedPricingQuote(input);
-    const quote = requiresHostAgreement ? null : publishedQuote;
-    const decision = directOfferDecision({ propertyId, administratorPriced: property.administratorPriced, occupancyOutcome: occupancyAssessment.result.outcome, promoCode: String(raw.promoCode || ''), pricingQuote: quote });
-    if (!quote) {
-      const estimatedPricing = requiresHostAgreement && publishedQuote?.result.eligible
-        ? publicQuotePayload(publishedQuote)
-        : null;
-      return Response.json({
-        ...decision,
-        pricingAvailable: false,
-        administratorPriced: property.administratorPriced === true,
-        hostDecisionRequired: requiresHostAgreement,
-        eligible: true,
-        estimatedPricing,
-        occupancyAssessment: { ...occupancyAssessment.result, standardThresholds: occupancyAssessment.standardThresholds },
-        message: requiresHostAgreement
-          ? occupancyAssessment.result.reasons.map((reason) => reason.message).join(' ')
-          : property.administratorPriced
-          ? 'Price to be agreed. This request requires review before an offer can be made.'
-          : 'No published online price is available for this listing. This request requires review before an offer can be made.',
-      }, { headers: { 'cache-control': 'no-store' } });
-    }
-    const payload = publicQuotePayload(quote);
+    const quote = await getPublishedPricingQuote(input);
+    const decision = directOfferDecision({ propertyId, occupancyOutcome: occupancyAssessment.result.outcome, pricingQuote: quote });
+    const payload = quote ? publicQuotePayload(quote) : { pricingAvailable: false };
     return Response.json({
-      ...payload,
-      ...decision,
+      ...payload, ...decision,
+      eligible: decision.bookingOutcome === 'payment' || decision.bookingOutcome === 'review',
       occupancyAssessment: { ...occupancyAssessment.result, standardThresholds: occupancyAssessment.standardThresholds },
-      error: quote.result.eligible ? undefined : (payload.restrictions.join(' ') || 'This stay does not meet the published booking rules.'),
-    }, {
-      status: quote.result.eligible ? 200 : 422,
-      headers: { 'cache-control': 'no-store' },
-    });
+      error: decision.bookingOutcome === 'unsuitable' ? decision.message : undefined,
+    }, { status: decision.bookingOutcome === 'unsuitable' ? 422 : 200, headers: { 'cache-control': 'no-store' } });
+
   } catch (error) {
     if (error instanceof Error && ['INVALID_PARTY_COMPOSITION', 'INVALID_OCCUPANCY_INPUT'].includes((error as Error & { code?: string }).code || error.message)) {
       return Response.json({ error: 'Please enter at least one adult and non-negative whole-number party counts.' }, { status: 400 });

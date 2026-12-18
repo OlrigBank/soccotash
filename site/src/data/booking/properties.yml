@@ -16,8 +16,10 @@ properties:
   - id: whole-property
     name: Olrig Bank Max
     listingSlug: event
-    availabilityPropertyId: main-house
-    availabilityNote: Availability is based on the Olrig Bank calendar. Additional accommodation availability requires review.
+    availabilityPropertyIds:
+      - main-house
+      - cottage
+    availabilityNote: Both Olrig Bank and the Cottage must be available for these dates.
     minimumNights: 2
     maximumGuests: 12
     enabled: true
@@ -28,7 +30,7 @@ properties:
     availabilityPropertyIds:
       - main-house
       - cottage
-    availabilityNote: The dates must be available across Olrig Bank. Your request does not reserve them; Accommodation and price require review.
+    availabilityNote: The dates must be available across Olrig Bank. Contact us if accommodation or a published price is unavailable.
     minimumNights: 1
     maximumGuests: 12
     enabled: true

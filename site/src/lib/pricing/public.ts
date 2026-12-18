@@ -11,6 +11,7 @@ export async function getPublishedPricingQuote(
   return {
     plan: {
       id: plan.id,
+      requiresReview: plan.requiresReview === true,
       name: plan.name,
       version: plan.version,
       publishedAt: plan.publishedAt,

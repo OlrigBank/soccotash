@@ -1,0 +1,598 @@
+[
+  {
+    "id": "empty--main-house",
+    "existing": null,
+    "requested": "main-house",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "empty--cottage",
+    "existing": null,
+    "requested": "cottage",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "empty--whole-property",
+    "existing": null,
+    "requested": "whole-property",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "main-house--main-house",
+    "existing": "main-house",
+    "requested": "main-house",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "main-house--cottage",
+    "existing": "main-house",
+    "requested": "cottage",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "main-house--whole-property",
+    "existing": "main-house",
+    "requested": "whole-property",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "cottage--main-house",
+    "existing": "cottage",
+    "requested": "main-house",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "cottage--cottage",
+    "existing": "cottage",
+    "requested": "cottage",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "cottage--whole-property",
+    "existing": "cottage",
+    "requested": "whole-property",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "whole-property--main-house",
+    "existing": "whole-property",
+    "requested": "main-house",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "whole-property--cottage",
+    "existing": "whole-property",
+    "requested": "cottage",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "whole-property--whole-property",
+    "existing": "whole-property",
+    "requested": "whole-property",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "explicit-review",
+    "requested": "main-house",
+    "requiresReview": true,
+    "expected": "review",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "plan_requires_review"
+  },
+  {
+    "id": "review-off",
+    "requested": "main-house",
+    "requiresReview": false,
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "promo-no-review",
+    "requested": "main-house",
+    "promoCode": "SUMMER",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "max-with-promo",
+    "requested": "whole-property",
+    "promoCode": "SUMMER",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "missing-price",
+    "requested": "main-house",
+    "priced": false,
+    "expected": "price_unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "published_price_unavailable"
+  },
+  {
+    "id": "zero-price",
+    "requested": "main-house",
+    "total": 0,
+    "expected": "price_unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "published_price_unavailable"
+  },
+  {
+    "id": "rejected-price-rules",
+    "requested": "main-house",
+    "eligible": false,
+    "expected": "unsuitable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "stay_rules_not_met"
+  },
+  {
+    "id": "too-many-adults",
+    "requested": "main-house",
+    "occupancyOutcome": "bespoke",
+    "expected": "unsuitable",
+    "party": {
+      "adults": 13,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "party_not_suitable"
+  },
+  {
+    "id": "party-needs-review",
+    "requested": "main-house",
+    "occupancyOutcome": "host_decision_required",
+    "expected": "unsuitable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 1,
+      "serviceAnimals": 0
+    },
+    "maximumPets": 0,
+    "expectedReason": "party_not_suitable"
+  },
+  {
+    "id": "missing-occupancy-policy",
+    "requested": "main-house",
+    "occupancyOutcome": null,
+    "expected": "unsuitable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "policyPublished": false,
+    "expectedReason": "party_not_suitable"
+  },
+  {
+    "id": "review-cannot-override-conflict",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "requiresReview": true,
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "review-cannot-override-capacity",
+    "requested": "main-house",
+    "requiresReview": true,
+    "occupancyOutcome": "bespoke",
+    "expected": "unsuitable",
+    "party": {
+      "adults": 13,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "party_not_suitable"
+  },
+  {
+    "id": "review-cannot-override-missing-price",
+    "requested": "main-house",
+    "requiresReview": true,
+    "priced": false,
+    "expected": "price_unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "published_price_unavailable"
+  },
+  {
+    "id": "cancelled-cottage",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "status": "cancelled",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "expired-max",
+    "requested": "main-house",
+    "existing": "whole-property",
+    "status": "expired",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "declined-house",
+    "requested": "main-house",
+    "existing": "main-house",
+    "status": "declined",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "active-offer",
+    "requested": "main-house",
+    "existing": "whole-property",
+    "status": "offered",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "active-payment-hold",
+    "requested": "main-house",
+    "existing": "whole-property",
+    "status": "payment_pending",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "active-review-hold",
+    "requested": "main-house",
+    "existing": "whole-property",
+    "status": "pending",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "bespoke-enquiry-does-not-hold",
+    "requested": "whole-property",
+    "existing": "bespoke-arrangement",
+    "status": "pending",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "imported-cottage",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "source": "import",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "imported-house",
+    "requested": "whole-property",
+    "existing": "main-house",
+    "source": "import",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "checkout-boundary",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "from": "2099-06-14",
+    "to": "2099-06-18",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "arrival-boundary",
+    "requested": "whole-property",
+    "existing": "main-house",
+    "from": "2099-06-06",
+    "to": "2099-06-10",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "partial-overlap",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "from": "2099-06-12",
+    "to": "2099-06-16",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "enclosing-overlap",
+    "requested": "whole-property",
+    "existing": "cottage",
+    "from": "2099-06-08",
+    "to": "2099-06-16",
+    "expected": "unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "dates_unavailable"
+  },
+  {
+    "id": "self-edit",
+    "requested": "whole-property",
+    "existing": "whole-property",
+    "excludeSelf": true,
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  },
+  {
+    "id": "bespoke-unpriced",
+    "requested": "bespoke-arrangement",
+    "priced": false,
+    "expected": "price_unavailable",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": "published_price_unavailable"
+  },
+  {
+    "id": "priced-bespoke-uses-plan",
+    "requested": "bespoke-arrangement",
+    "expected": "payment",
+    "party": {
+      "adults": 2,
+      "children": 0,
+      "infants": 0,
+      "pets": 0,
+      "serviceAnimals": 0
+    },
+    "expectedReason": null
+  }
+]

@@ -78,7 +78,7 @@ if (Astro.request.method === 'POST') {
           `/admin/bookings/${reference}/payment/?result=verified&stage=${reportedPayment.stage}&email=${notification.status}`,
         );
       }
-      error = result === 'not_found'
+      error = result === 'dates_unavailable' ? 'The accommodation now has a date conflict. Resolve it before confirming this payment; the transfer report has been retained.' : result === 'not_found'
         ? 'The booking could not be found.'
         : 'The payment can no longer be verified from its current booking status.';
     }
@@ -124,7 +124,7 @@ if (Astro.request.method === 'POST') {
           `/admin/bookings/${reference}/payment/?result=rejected&stage=${reportedPayment.stage}&email=${notification.status}`,
         );
       }
-      error = result === 'not_found'
+      error = result === 'dates_unavailable' ? 'The accommodation now has a date conflict. Resolve it before confirming this payment; the transfer report has been retained.' : result === 'not_found'
         ? 'The booking could not be found.'
         : 'The payment report can no longer be rejected from its current booking status.';
     }

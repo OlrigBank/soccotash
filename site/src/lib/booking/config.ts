@@ -38,7 +38,7 @@ export function getProperty(id: string): PropertyConfig | undefined {
 export function getAvailabilityProperty(propertyOrId: PropertyConfig | string): PropertyConfig | undefined {
   const property = typeof propertyOrId === 'string' ? getProperty(propertyOrId) : propertyOrId;
   if (!property) return undefined;
-  return getProperty(property.availabilityPropertyId || property.id);
+  return getProperty(property.availabilityPropertyIds?.[0] || property.availabilityPropertyId || property.id);
 }
 
 export function getPropertiesSharingAvailability(propertyOrId: PropertyConfig | string): PropertyConfig[] {
@@ -53,7 +53,7 @@ export function getAvailabilityProperties(propertyOrId: PropertyConfig | string)
   const ids = property.availabilityPropertyIds?.length
     ? property.availabilityPropertyIds
     : [property.availabilityPropertyId || property.id];
-  return ids.map((id) => getProperty(id)).filter((candidate): candidate is PropertyConfig => Boolean(candidate));
+  return [...new Set(ids)].sort().map((id) => getProperty(id)).filter((candidate): candidate is PropertyConfig => Boolean(candidate));
 }
 
 export function getPropertiesSharingAnyAvailability(propertyOrId: PropertyConfig | string): PropertyConfig[] {

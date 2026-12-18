@@ -1,9 +1,11 @@
+import { cancelOverdueInitialPaymentInTransaction } from './payment-confirmation-deadline.ts';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { currentBookerAccountId } from '../booker/context.ts';
 import { getPool } from './db.ts';
 import { resolveBookingAccessCredential } from './booking-access.ts';
 import { assertBookingTransitionAllowed } from './lifecycle.ts';
 import { insertBotBookingMessage } from './messaging.ts';
+import { lockAndCheckBookingResources } from './resource-availability.ts';
 import type { PaymentStage } from './payment-lifecycle.ts';
 
 type CheckoutAttempt = {
@@ -82,7 +84,7 @@ export async function startCardCheckout(token: string, publicOrigin: string): Pr
     const selected = await client.query(
       `SELECT pb.id, pb.public_id::text AS "bookingReference", pb.customer_reference AS "customerReference",
               pb.guest_email AS "guestEmail", pb.status, pb.deposit_pence, pb.balance_due_pence,
-              bo.id AS offer_id, bo.currency
+              bo.id AS offer_id, bo.currency, pb.property_id, pb.arrival::text, pb.departure::text, pb.originated_as_bespoke
          FROM provisional_bookings pb
          JOIN booking_offers bo ON bo.provisional_booking_id = pb.id AND bo.customer_status = 'accepted'
         WHERE pb.public_id::text = $1 AND pb.booker_account_id = $2::uuid AND pb.deletion_requested_at IS NULL
@@ -91,6 +93,11 @@ export async function startCardCheckout(token: string, publicOrigin: string): Pr
     );
     if (!selected.rowCount) { await client.query('ROLLBACK'); return { error: 'Accept the current offer before paying.' }; }
     const row = selected.rows[0];
+    if (await cancelOverdueInitialPaymentInTransaction(client,String(row.id))) {await client.query('COMMIT');return {error:'Your payment confirmation deadline has passed. The booking has been cancelled and the dates released.'};}
+    if (row.status !== 'confirmed' && await lockAndCheckBookingResources(client, row)) {
+      await client.query('ROLLBACK'); return { error: 'These dates are no longer available. Contact Olrig Bank through your booking messages.' };
+    }
+
     const paymentRows = await client.query(
       `SELECT stage, status FROM booking_payments WHERE provisional_booking_id = $1 FOR UPDATE`, [row.id],
     );
@@ -218,7 +225,7 @@ export async function recordPaidCheckout(session: Record<string, any>): Promise<
     await client.query('BEGIN');
     const identity = await client.query(`SELECT provisional_booking_id FROM booking_checkout_attempts WHERE stripe_session_id = $1`, [session.id]);
     if (!identity.rowCount) throw new Error('UNKNOWN_STRIPE_SESSION');
-    const booking = await client.query(`SELECT id, public_id::text AS reference, status, deposit_pence, balance_due_pence
+    const booking = await client.query(`SELECT id, public_id::text AS reference, status, deposit_pence, balance_due_pence, property_id, arrival::text, departure::text, originated_as_bespoke
       FROM provisional_bookings WHERE id = $1 FOR UPDATE`, [identity.rows[0].provisional_booking_id]);
     const attemptResult = await client.query(`SELECT * FROM booking_checkout_attempts WHERE stripe_session_id = $1 FOR UPDATE`, [session.id]);
     const attempt = attemptResult.rows[0];
@@ -231,7 +238,9 @@ export async function recordPaidCheckout(session: Record<string, any>): Promise<
     const reported = existing.rows.some((payment) => payment.status === 'reported');
     const allowedStatus = attempt.stage === 'balance' ? 'confirmed' : 'payment_pending';
     const depositVerified = existing.rows.some((payment) => payment.stage === 'deposit' && payment.status === 'verified');
-    const valid = sessionMatches && booking.rows[0].status === allowedStatus && !paid && !reported
+    const deadlineCancelled = attempt.stage !== 'balance' && await cancelOverdueInitialPaymentInTransaction(client,String(booking.rows[0].id));
+    const resourceConflict = attempt.stage !== 'balance' && await lockAndCheckBookingResources(client, booking.rows[0]);
+    const valid = !deadlineCancelled && !resourceConflict && sessionMatches && booking.rows[0].status === allowedStatus && !paid && !reported
       && (attempt.stage !== 'balance' || depositVerified) && attempt.status === 'open';
     if (!valid) {
       await client.query(`UPDATE booking_checkout_attempts SET status = 'refund_required', stripe_payment_intent_id = $2, updated_at = NOW() WHERE id = $1`, [attempt.id, session.payment_intent || null]);

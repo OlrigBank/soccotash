@@ -1,0 +1,6 @@
+import { readFile, writeFile } from 'node:fs/promises';
+const scenarios = JSON.parse(await readFile(new URL('../tests/fixtures/booking-rules/scenarios.json', import.meta.url), 'utf8'));
+export function scenarioTable() {
+  return '# Booking rule scenarios\n\nGenerated from `tests/fixtures/booking-rules/scenarios.json`. Edit that catalogue and regenerate this table when agreeing a new rule. Existing bookings occupy 10–14 June 2099. Valid published pricing and suitable occupancy default on; review defaults off.\n\n| Scenario | Existing booking | Requested stay / dates | Party | Plan review | Expected outcome / reason |\n| --- | --- | --- | --- | --- | --- |\n' + scenarios.map(s => `| ${s.id} | ${s.existing || 'None'}${s.status ? ` (${s.status})` : ''}${s.source ? ` (${s.source})` : ''} | ${s.requested}, ${s.from || '2099-06-10'}–${s.to || '2099-06-14'} | ${s.party.adults} adults, ${s.party.children} children, ${s.party.infants} infants, ${s.party.pets} pets | ${s.requiresReview ? 'Required' : 'Not required'} | ${s.expected}${s.expectedReason ? ` / ${s.expectedReason}` : ''} |`).join('\n') + '\n';
+}
+if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) await writeFile(new URL('../docs/features/booking-rule-scenarios.md', import.meta.url), scenarioTable());

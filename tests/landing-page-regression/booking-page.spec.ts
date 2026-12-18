@@ -178,18 +178,14 @@ test('changed quote needs another explicit submission and safe continuation uses
   await page.reload(); await expect(page.getByRole('heading')).toHaveText('Disposable continuation fixture');
 });
 
-test('Bespoke uses neutral two-month dates and continues without live checks', async ({ page }) => {
-  let checks = 0; await page.route(/\/api\/(availability|quote)\//, route => { checks++; return route.abort(); });
-  await page.goto(url.replace('main-house', 'bespoke-arrangement'));
-  await openDates(page);
-  await expect(page.locator('[data-compact-calendar-months] h3')).toHaveCount(2);
-  await expect(page.locator('[data-date="2026-10-25"]')).toBeEnabled();
-  await expect(page.locator('[data-compact-calendar-availability]')).toContainText('Preferred dates only');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-  await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
-  await expect(page.locator('[data-booking-contact]')).toBeVisible();
-  expect(checks).toBe(0);
+test('unpriced Bespoke checks dates but stays outside the payment journey', async ({page})=>{
+ await page.route('**/api/quote/**',route=>route.fulfill({json:{pricingAvailable:false,bookingOutcome:'price_unavailable',message:'A published price is unavailable for this stay.'}}));
+ await page.goto(url.replace('main-house','bespoke-arrangement'));await openDates(page);
+ await expect(page.locator('[data-compact-calendar-months] h3')).toHaveCount(2);
+ await expect(page.locator('[data-date="2026-10-25"]')).toBeDisabled();
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+ await expect(page.locator('[data-booking-contact]')).toBeHidden();
 });
 
 test('empty generic selection shows current and next month with no availability claims', async ({ page }) => {
@@ -242,7 +238,7 @@ test('checked continuation opens details during recheck and recovers without los
   await expect(page.locator('[data-stay-check-status]')).toContainText('Checking');
   await page.getByLabel('Booker name').fill('Retained during check');
   await page.getByLabel('Mobile number').fill('01632 960123');
-  await expect(page.getByRole('button', { name: 'Continue to review' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue to payment', exact: true })).toBeDisabled();
   release();
   await expect(page.locator('[data-stay-check-status]')).toContainText('temporarily unavailable');
   await page.route('**/api/quote/**', route => route.fulfill({ json: quote }));
@@ -412,6 +408,8 @@ test('mobile in-page stay check has a spacious dialog and cancels partial date c
   await page.locator('[data-compact-stay-link="cottage"]').click();
   await expect(page.locator('[data-compact-stay-name]')).toHaveText('Cottage at Olrig Bank');
   await expect(page.locator('[name="propertyId"]')).toHaveValue('cottage');
+  await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-22');
+  await expect(page.locator('[name="adults"]')).toHaveValue('6');
   await noOverflow(page);
 });
 
@@ -431,5 +429,7 @@ test('exploring a stay from the request editor carries dates and guests to its l
   expect(params.get('departure')).toBe('2026-10-23');
   expect(params.get('adults')).toBe('6');
   await expect(page.locator('[name="propertyId"]')).toHaveValue('cottage');
+  await expect(page.locator('[name="arrival"]')).toHaveValue('2026-10-19');
+  await expect(page.locator('[name="adults"]')).toHaveValue('6');
   await noOverflow(page);
 });

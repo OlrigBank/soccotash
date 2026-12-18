@@ -1,7 +1,10 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import { randomBytes } from 'node:crypto';
-import pg from 'pg';
+import { createRequire } from 'node:module';
+
+// Site-only CI jobs install site/package.json without root dev dependencies.
+const pg = createRequire(new URL('../../site/package.json', import.meta.url))('pg');
 
 export async function createLocalFixtureDatabase(prefix) {
   let local = {};

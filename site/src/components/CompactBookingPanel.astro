@@ -39,6 +39,7 @@ const basePrices = await getPublishedBaseNightlyPrices(standardStays.map(stay =>
 const presentation = Object.fromEntries(standardStays.map(stay => [stay.id, { ...stay, basePrice: formatBaseNightlyPrice(basePrices[stay.id]) }]));
 const fixedProperty = propertyId ? properties.find((property) => property.id === propertyId) : undefined;
 const fixedBespoke = fixedProperty?.id === 'bespoke-arrangement';
+const initialPresentation = fixedProperty ? presentation[fixedProperty.id] : undefined;
 
 if (propertyId && !fixedProperty) {
   throw new Error(`Unknown compact booking property: ${propertyId}`);
@@ -197,11 +198,11 @@ if (propertyId && !fixedProperty) {
             </ul>
           </details>
           <a class="compact-stay-explore" data-compact-stay-explore href={fixedProperty ? `/listings/${fixedProperty.listingSlug}/` : "/listings/"}>Explore stay</a>
-          <div class="compact-stay-parameters" data-stay-parameters hidden>
-            <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/></svg><span data-stay-guests></span></span>
-            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5v16M22 9v12M2 16h20M4 10h6v6M10 12h10v4"/></svg><span data-stay-bedrooms></span></span>
-            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4ZM6 12V5a2 2 0 0 1 4 0M6 20v2M18 20v2"/></svg><span data-stay-bathrooms></span></span>
-            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6c0-5-9-5-9 0v10c0 3-2 4-4 4h14M5 11h10"/></svg><span data-stay-base-price></span></span>
+          <div class="compact-stay-parameters" data-stay-parameters hidden={!initialPresentation}>
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/></svg><span data-stay-guests>{initialPresentation ? `Up to ${initialPresentation.maximumGuests} guests` : ""}</span></span>
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5v16M22 9v12M2 16h20M4 10h6v6M10 12h10v4"/></svg><span data-stay-bedrooms>{initialPresentation ? `${initialPresentation.bedrooms} bedrooms` : ""}</span></span>
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4ZM6 12V5a2 2 0 0 1 4 0M6 20v2M18 20v2"/></svg><span data-stay-bathrooms>{initialPresentation ? `${initialPresentation.bathrooms} bathrooms` : ""}</span></span>
+            <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6c0-5-9-5-9 0v10c0 3-2 4-4 4h14M5 11h10"/></svg><span data-stay-base-price>{initialPresentation?.basePrice || ""}</span></span>
           </div>
           <p class="compact-stay-bespoke" data-stay-bespoke hidden>Arrangement to be agreed · Price on request</p>
         </div>
@@ -210,7 +211,7 @@ if (propertyId && !fixedProperty) {
 
     <div class="compact-booking-panel__action">
       <button class="button" type="submit" data-compact-booking-submit>
-        {fixedBespoke ? 'Start a bespoke request' : submitLabel}
+        {submitLabel}
       </button>
     </div>
 
@@ -233,6 +234,9 @@ if (propertyId && !fixedProperty) {
     <p class="compact-booking-panel__bespoke" data-compact-booking-bespoke hidden={!fixedBespoke || quickCheck}>
       Tell us your preferred dates and party. This does not reserve or block the dates. Accommodation, availability and price require review.
     </p>
+    <nav data-booking-outcome-guidance aria-label="Booking alternatives" hidden>
+      <a data-booking-alternative-stays href="/listings/">Compare other stays</a> <a href="/contact/">Contact Olrig Bank to enquire</a>
+    </nav>
     <p id={`${idPrefix}-status`} class="compact-booking-panel__status" data-compact-booking-status role="status" aria-live="polite"></p>
     {autoSelectProperty ? null : <section class="compact-booking-result" data-compact-booking-result hidden aria-live="polite"></section>}
   </div>
@@ -353,7 +357,7 @@ if (propertyId && !fixedProperty) {
     let calendarProperty = '';
     let availabilityFrom = '';
     let availabilityTo = '';
-    const hasCalendarStay = () => Boolean(property.value && property.value !== 'bespoke-arrangement');
+    const hasCalendarStay = () => Boolean(property.value);
     const calendarReady = () => !hasCalendarStay() || (!calendarLoading && !calendarFailed && calendarProperty === property.value);
     const canDepart = (value: string) => Boolean(arrival.value && !departure.value
       && value >= addDays(arrival.value, minimumNights())
@@ -367,9 +371,7 @@ if (propertyId && !fixedProperty) {
       calendarLegend.hidden = !hasCalendarStay();
       if (!hasCalendarStay()) {
         calendarLoading = false;
-        calendarAvailability.textContent = property.value === 'bespoke-arrangement'
-          ? 'Preferred dates only. Availability requires review.'
-          : 'Choose a stay to see its unavailable dates.';
+        calendarAvailability.textContent = 'Choose a stay to see its unavailable dates.';
         renderCalendar();
         return;
       }
@@ -742,7 +744,7 @@ if (propertyId && !fixedProperty) {
         }
       }
       const bespokeSummary = panel.querySelector<HTMLElement>('[data-stay-bespoke]');
-      if (bespokeSummary) bespokeSummary.hidden = !isBespoke();
+      if (bespokeSummary) bespokeSummary.hidden = !isBespoke() || checkedQuote?.pricingAvailable === true;
       if (stayName) stayName.textContent = selected?.name || 'Find a suitable stay';
       const explore = panel.querySelector<HTMLAnchorElement>('[data-compact-stay-explore]');
       if (explore) {
@@ -783,6 +785,10 @@ if (propertyId && !fixedProperty) {
         summary?.setAttribute('aria-invalid', 'true');
         summary?.setAttribute('aria-describedby', status.id);
         status.textContent = `${stay.name} allows a maximum of ${stay.maximumGuests} guests, including infants. Reduce your party or choose another stay.`;
+        panel.querySelector<HTMLElement>('[data-booking-outcome-guidance]')!.hidden = false;
+        const alternativeParams = new URLSearchParams(new FormData(form) as unknown as Record<string,string>);
+        alternativeParams.delete('propertyId');
+        panel.querySelector<HTMLAnchorElement>('[data-booking-alternative-stays]')!.href = `/listings/?${alternativeParams}`;
         checkedHref = '';
         resetTotal();
         submit.textContent = 'Check';
@@ -797,6 +803,7 @@ if (propertyId && !fixedProperty) {
       return !exceeded;
     };
     const clearResult = () => {
+      panel.querySelector<HTMLElement>('[data-booking-outcome-guidance]')!.hidden = true;
       checkedQuote = null;
       checking = false; checkError = '';
       panel.dispatchEvent(new CustomEvent('booking-panel-invalidated'));
@@ -811,10 +818,20 @@ if (propertyId && !fixedProperty) {
 
       resetTotal();
       if (quickMessage) quickMessage.textContent = '';
-      submit.textContent = isBespoke() ? 'Start a bespoke request' : (panel.dataset.submitLabel || 'Check availability');
+      submit.textContent = panel.dataset.submitLabel || 'Check availability';
       validateCapacity();
       updateStayLinks();
       if (!initialising) rememberSelection();
+    };
+    const showBlockedOutcome = (quote: QuoteResponse) => {
+      checkedQuote = null; checkedHref = '';
+      status.textContent = quote.message || quote.error || 'This stay cannot be booked online.';
+      const guidance = panel.querySelector<HTMLElement>('[data-booking-outcome-guidance]')!;
+      guidance.hidden = false;
+      const params = new URLSearchParams(new FormData(form) as unknown as Record<string, string>);
+      params.delete('propertyId');
+      guidance.querySelector<HTMLAnchorElement>('[data-booking-alternative-stays]')!.href = `/listings/?${params}`;
+      panel.dispatchEvent(new CustomEvent('booking-panel-blocked', {bubbles:true}));
     };
     const continuationHref = () => {
       const data = new FormData(form);
@@ -839,7 +856,7 @@ if (propertyId && !fixedProperty) {
     const updateMode = (preserveDates = false) => {
       const bespoke = isBespoke();
       bespokeMessage.hidden = !bespoke || Boolean(quickTotal);
-      submit.textContent = bespoke ? 'Start a bespoke request' : (panel.dataset.submitLabel || 'Check availability');
+      submit.textContent = panel.dataset.submitLabel || 'Check availability';
       if (!preserveDates && arrival.value && departure.value && departure.value < addDays(arrival.value, minimumNights())) {
         departure.value = '';
         updateDateLabels();
@@ -1017,7 +1034,7 @@ if (propertyId && !fixedProperty) {
       const quote = saved?.quote;
       const price = quote?.pricingAvailable === true ? quote : quote?.estimatedPricing;
       const validPrice = price ? Number.isSafeInteger(price.guestTotalPence)
-        && Number(price.guestTotalPence) >= 0 && (!price.currency || price.currency === 'GBP')
+        && Number(price.guestTotalPence) > 0 && (!price.currency || price.currency === 'GBP')
         : quote?.pricingAvailable === false;
       const validGuidance = [quote?.restrictions, quote?.warnings].every((items) =>
         items === undefined || (Array.isArray(items) && items.every((item) => typeof item === 'string')));
@@ -1027,11 +1044,11 @@ if (propertyId && !fixedProperty) {
         && (query.get('bookingContinue') === 'checked' || Boolean(!panel.dataset.bookingReference && savedParams
           && saved?.selection === continuationHref() && typeof saved.checkedAt === 'number'
           && saved.checkedAt <= Date.now() && Date.now() - saved.checkedAt < 15 * 60 * 1000
-          && quote && validPrice && validGuidance));
+          && quote && (quote.bookingOutcome ? ['payment', 'review'].includes(quote.bookingOutcome) : quote.pricingAvailable === true) && validPrice && validGuidance));
       notifyCheck();
       if (!requestPage && savedParams && saved?.selection === continuationHref() && typeof saved.checkedAt === 'number'
         && saved.checkedAt <= Date.now() && Date.now() - saved.checkedAt < 15 * 60 * 1000
-        && quote && validPrice && validGuidance) {
+        && quote && (quote.bookingOutcome ? ['payment', 'review'].includes(quote.bookingOutcome) : quote.pricingAvailable === true) && validPrice && validGuidance) {
         if (quote.pricingAvailable === true) renderQuote(quote);
         else renderHostPriced(quote);
         return;
@@ -1122,7 +1139,7 @@ if (propertyId && !fixedProperty) {
             }
           }
           if (!selected) {
-            status.textContent = 'Those dates are unavailable. Please choose different dates.';
+            showBlockedOutcome({bookingOutcome:'unavailable',message:'Those dates are unavailable. Please choose different dates.'});
             window.olrigAnalytics?.track('compact_booking_result', {
               source: panel.dataset.source || 'unknown', property: 'none', result: 'unavailable',
             });
@@ -1139,7 +1156,7 @@ if (propertyId && !fixedProperty) {
             recommendation.dataset.slug = selected.listingSlug;
             recommendation.hidden = false;
           }
-        } else if (!isBespoke()) {
+        } else {
           const availabilityParams = new URLSearchParams({
             property: property.value, from: arrival.value, to: departure.value,
           });
@@ -1149,7 +1166,7 @@ if (propertyId && !fixedProperty) {
           if (revision !== inputRevision) return;
           if (!availabilityResponse.ok) throw new Error(availability.error || 'Availability could not be checked.');
           if (availability.blocks?.length) {
-            status.textContent = 'Those dates are unavailable. Please choose different dates.';
+            showBlockedOutcome({bookingOutcome:'unavailable',message:'Those dates are unavailable. Please choose different dates.'});
             window.olrigAnalytics?.track('compact_booking_result', {
               source: panel.dataset.source || 'unknown', property: property.value, result: 'unavailable',
             });
@@ -1159,21 +1176,6 @@ if (propertyId && !fixedProperty) {
 
         safeAnalytics = { source: panel.dataset.source || 'unknown', property: property.value };
         window.olrigAnalytics?.track('compact_booking_started', safeAnalytics);
-        if (isBespoke()) {
-          checkedQuote = { pricingAvailable: false, administratorPriced: true };
-          status.textContent = 'Accommodation, availability and price require review. Your dates are not reserved.';
-          if (quickTotal) {
-            checkedHref = continuationHref();
-            bespokeMessage.hidden = true;
-            result.hidden = true;
-          } else {
-            result.append(continueLink('Start a bespoke request'));
-            result.hidden = false;
-          }
-          window.olrigAnalytics?.track('compact_booking_result', { ...safeAnalytics, result: 'bespoke' });
-          return;
-        }
-
         data.set('propertyId', property.value);
 
         const quoteResponse = await fetch('/api/quote/', {
@@ -1192,6 +1194,9 @@ if (propertyId && !fixedProperty) {
         });
         const quote = await quoteResponse.json() as QuoteResponse;
         if (revision !== inputRevision) return;
+        if (quote.pricingAvailable === false || (quote.bookingOutcome && !['payment', 'review'].includes(quote.bookingOutcome))) {
+          showBlockedOutcome(quote.bookingOutcome ? quote : {...quote,bookingOutcome:'price_unavailable',message:'A published price is unavailable for this stay. Contact Olrig Bank to enquire.'}); return;
+        }
         if (!quoteResponse.ok) {
           status.textContent = quote.error || 'A provisional price could not be calculated.';
           window.olrigAnalytics?.track('compact_booking_result', { ...safeAnalytics, result: 'error' });
@@ -1255,7 +1260,9 @@ if (propertyId && !fixedProperty) {
       check: () => { clearResult(); form.requestSubmit(); },
       invalidate: clearResult,
       setQuote: (quote) => {
-        clearResult(); checkedQuote = quote;
+        clearResult();
+        if (quote.pricingAvailable === false || (quote.bookingOutcome && !['payment','review'].includes(quote.bookingOutcome))) {showBlockedOutcome(quote.bookingOutcome ? quote : {...quote,bookingOutcome:'price_unavailable',message:'A published price is unavailable for this stay. Contact Olrig Bank to enquire.'}); notifyCheck();return;}
+        checkedQuote = quote;
         if (quote.pricingAvailable) renderQuote(quote); else renderHostPriced(quote);
         rememberSelection(quote);
         notifyCheck();
@@ -1584,6 +1591,13 @@ if (propertyId && !fixedProperty) {
     }
 
     .compact-booking-panel--mobile-dock .compact-booking-response { color: #fff; font-size: 0.8rem; }
+    /* Non-modal recovery tray: feedback must not resize the fixed dock. */
+    .compact-booking-panel--mobile-dock .compact-booking-response:has([data-booking-outcome-guidance]:not([hidden])) {
+      position:absolute; bottom:calc(100% + .65rem); left:0; right:0;
+      padding:.75rem; border:1px solid #63706b; border-radius:.6rem;
+      background:#242b2e; box-shadow:0 -.25rem 1rem #0002;
+    }
+
     .compact-booking-panel--mobile-dock .compact-booking-panel__status { color: #fff; }
     .compact-booking-panel--mobile-dock .compact-stay-options { top: auto; bottom: calc(100% + 0.4rem); }
     .compact-booking-panel--mobile-dock .compact-booking-stay summary { font-size: 0.8rem; }
@@ -1722,5 +1736,15 @@ if (propertyId && !fixedProperty) {
     .compact-booking-panel[data-request-page] .compact-booking-form[data-quick-check] [data-compact-quick-total] { grid-column: 2; grid-row: 2; }
     .compact-booking-panel[data-request-page] .compact-booking-form[data-quick-check] .compact-booking-stay { grid-column: 1 / -1; grid-row: 3; }
     .compact-booking-panel[data-request-page] .compact-booking-form[data-quick-check] .compact-booking-panel__action { grid-column: 1 / -1; grid-row: 4; }
+  }
+</style>
+
+<style>
+  [data-booking-outcome-guidance]:not([hidden]) { display:flex; flex-wrap:wrap; gap:.25rem .75rem; min-width:0; }
+  [data-booking-outcome-guidance] a { display:inline-flex; align-items:center; min-height:44px; overflow-wrap:anywhere; }
+  [data-booking-outcome-guidance] a:focus-visible { outline-color:currentColor; }
+  @media(max-width:699px) {
+    .compact-booking-panel--mobile-dock [data-booking-outcome-guidance] { gap:.5rem; font-size:.875rem; line-height:1.4; }
+    .compact-booking-panel--mobile-dock [data-booking-outcome-guidance] a { color:inherit; flex:1; min-width:0; }
   }
 </style>

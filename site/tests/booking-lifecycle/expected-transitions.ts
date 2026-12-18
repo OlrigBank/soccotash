@@ -54,4 +54,5 @@ export const EXPECTED_ALLOWED_TRANSITIONS: readonly ExpectedTransition[] = Objec
   cancel('payment_pending', 'booker'), cancel('payment_reported', 'booker'), cancel('confirmed', 'booker'),
   cancel('approved', 'booker'),
   remove('pending'), remove('offered'),
+  ...(['offered','offer_accepted','payment_pending'] as const).map(from => ({ from, action:'cancel_unconfirmed_payment' as const, actor:'system' as const, to:'cancelled' as const, calendarEffect:'release' as const, requirements:[] })),
 ]);

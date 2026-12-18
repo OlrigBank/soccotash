@@ -9,6 +9,7 @@ import {
   addPricingRuleFromDefinition,
   createPricingRuleDefinition,
   createBlankPricingPlan,
+  setDraftPlanReview,
   createDraftFromPlan,
   deletePricingRule,
   getPricingPlan,
@@ -420,6 +421,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
         planId: plan.id,
       });
       return Response.json({ plan }, { status: 201 });
+    }
+
+    if (action === 'setPlanReview') {
+      if (typeof input.requiresReview !== 'boolean') return Response.json({ error: 'Choose whether review is required.' }, { status: 400 });
+      const planId = text(input.planId, 30);
+      await setDraftPlanReview(planId, input.requiresReview);
+      await audit(userId, 'pricing.plan.review_updated', { planId, requiresReview: input.requiresReview });
+      return Response.json({ ok: true });
     }
 
     if (action === 'renamePlan') {
