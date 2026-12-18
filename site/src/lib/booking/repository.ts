@@ -1,3 +1,4 @@
+import { cancelElapsedInitialPaymentConfirmations, cancelOverdueInitialPaymentInTransaction } from './payment-confirmation-deadline.ts';
 import { editableRequestJourneySql } from './request-journey.ts';
 import { accountForIdentity, claimBookings, storeSession, verifiedBookingIdentity, BookerError, type BookingAuthorisation } from '../booker/accounts.ts';
 import { currentBookerAccountId } from '../booker/context.ts';
@@ -6,7 +7,7 @@ import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { directOfferDecision } from './direct-offer.ts';
 import { defaultOfferSubject } from './offer-email';
-import { getAvailabilityProperties, getAvailabilityProperty, getProperties, getPropertiesSharingAnyAvailability, getPropertiesSharingAvailability, getProperty } from './config';
+import { getAvailabilityProperties, getProperties, getPropertiesSharingAnyAvailability, getProperty } from './config';
 import { isIsoDate, nightsBetween } from './dates';
 import { getPool } from './db';
 import type { ImportedBlock } from './ical';
@@ -41,6 +42,7 @@ import { assertAllocationAvailable, countCompetingActiveOffers, getOfferAllocati
 export type { AdminCalendarEntry, BookingBlock } from './status-calendar';
 
 export async function expireElapsedBookingOffers(): Promise<number> {
+  await cancelElapsedInitialPaymentConfirmations();
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
@@ -143,7 +145,7 @@ export async function getBlocks(propertyId: string, from: string, to: string, ex
   const property = getProperty(propertyId);
   const availabilityProperties = property ? getAvailabilityProperties(property) : [];
   if (!property || !availabilityProperties.length) throw new Error(`Unknown booking property: ${propertyId}`);
-  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).map((candidate) => candidate.id);
+  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).flatMap((candidate) => [candidate.id,candidate.listingSlug]);
   const blocks = (await Promise.all(availabilityProperties.map((availabilityProperty) => queryBookingBlocks(getPool(), {
     availabilityPropertyId: availabilityProperty.id, propertyIds: linkedPropertyIds, from, to, excludeBookingId,
     applyAvailabilityOverrides: property.id === 'bespoke-arrangement',
@@ -276,7 +278,7 @@ export async function createProvisionalBooking(input: {
   const property = getProperty(input.propertyId);
   const availabilityProperties = property ? getAvailabilityProperties(property) : [];
   if (!property || !availabilityProperties.length) throw new Error(`Unknown booking property: ${input.propertyId}`);
-  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).map((candidate) => candidate.id);
+  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).flatMap((candidate) => [candidate.id,candidate.listingSlug]);
   const accessToken = crypto.randomBytes(32).toString('base64url');
 
   const client = await getPool().connect();
@@ -316,7 +318,7 @@ export async function createProvisionalBooking(input: {
     }
 
     if (input.edit && !edited) throw new BookerError('Sign in to edit this booking.', 403);
-    if (property.id !== 'bespoke-arrangement') {
+    if (property.id !== 'bespoke-arrangement' || input.pricingQuote) {
       for (const availabilityProperty of availabilityProperties) {
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [availabilityProperty.id]);
       }
@@ -326,6 +328,17 @@ export async function createProvisionalBooking(input: {
       })));
       const conflict = conflicts.some(Boolean);
       if (conflict) throw new Error('DATES_UNAVAILABLE');
+    }
+    if (input.pricingQuote && !input.administratorId) {
+      const current = await client.query(`SELECT id::text, version, requires_review FROM pricing_plans WHERE property_id=$1 AND status='published' FOR SHARE`, [property.id]);
+      const plan = current.rows[0];
+      if (!plan || plan.id !== String(input.pricingQuote.plan.id) || plan.version !== input.pricingQuote.plan.version || plan.requires_review !== (input.pricingQuote.plan.requiresReview === true)) {
+        throw new BookerError('The published booking plan changed. Check your stay again before continuing.', 409);
+      }
+    }
+    if (input.publishDirectOffer && !input.administratorId) {
+      const decision = directOfferDecision({ ...input, occupancyOutcome: input.occupancyAssessment?.result.outcome });
+      if (!['payment','review'].includes(decision.bookingOutcome)) throw new BookerError(decision.message, 422);
     }
     const automaticOffer = input.publishDirectOffer === true && directOfferDecision({ ...input, administratorPriced: property.administratorPriced, occupancyOutcome: input.occupancyAssessment?.result.outcome }).automaticOffer;
     const revision = edited ? edited.revision + 1 : input.requestJourney && automaticOffer ? 1 : 0;
@@ -498,7 +511,7 @@ export async function suggestBespokeBookingDates(
   const property = getProperty('bespoke-arrangement');
   const availabilityProperties = property ? getAvailabilityProperties(property) : [];
   if (!property || !availabilityProperties.length) throw new Error('INVALID_DATES');
-  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).map((candidate) => candidate.id);
+  const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).flatMap((candidate) => [candidate.id,candidate.listingSlug]);
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
@@ -717,6 +730,7 @@ export type ProvisionalBookingRequest = {
   quotedAt: string | null;
   depositPence?: number;
   depositDueAt?: string | null;
+  initialPaymentConfirmationDueAt?: string | null;
   balanceDuePence?: number;
   balanceDueOn?: string | null;
   paymentTermsSnapshot?: PaymentTermsSnapshot | null;
@@ -761,6 +775,7 @@ function normaliseBookingRow(row: Record<string, any>): ProvisionalBookingReques
     whatsappConsentNumberE164: row.whatsappConsentNumberE164 || null,
     depositPence: Number(row.depositPence || 0),
     depositDueAt: row.depositDueAt ? new Date(row.depositDueAt).toISOString() : null,
+    initialPaymentConfirmationDueAt: row.initialPaymentConfirmationDueAt ? new Date(row.initialPaymentConfirmationDueAt).toISOString() : null,
     balanceDuePence: Number(row.balanceDuePence || 0),
     balanceDueOn: row.balanceDueOn || null,
     currentPaymentPublicId: row.currentPaymentPublicId || null,
@@ -812,7 +827,7 @@ export async function getProvisionalBookingRequest(reference: string): Promise<P
             pb.fees_pence AS "feesPence", pb.guest_total_pence AS "guestTotalPence",
             pb.pricing_plan_version AS "pricingPlanVersion", pb.pricing_input AS "pricingInput",
             pb.pricing_result AS "pricingResult", pb.quoted_at AS "quotedAt",
-            pb.deposit_pence AS "depositPence", pb.deposit_due_at AS "depositDueAt",
+            pb.deposit_pence AS "depositPence", pb.deposit_due_at AS "depositDueAt", pb.initial_payment_confirmation_due_at AS "initialPaymentConfirmationDueAt",
             pb.balance_due_pence AS "balanceDuePence", pb.balance_due_on::text AS "balanceDueOn",
             pb.payment_terms_snapshot AS "paymentTermsSnapshot", pb.created_at AS "createdAt",
             pb.deletion_requested_at AS "deletionRequestedAt", pb.deletion_reason AS "deletionReason",
@@ -1048,7 +1063,7 @@ async function publishBookingOfferInTransaction(client: PoolClient, input: { off
     [input.offerId],
   );
   await client.query(
-    `UPDATE provisional_bookings SET status = 'offered'
+    `UPDATE provisional_bookings SET status = 'offered', initial_payment_confirmation_due_at = booking_initial_payment_deadline(clock_timestamp())
       WHERE id = $1 AND status IN ('pending', 'offered')`,
     [bookingId],
   );
@@ -1216,11 +1231,13 @@ export type CustomerBookingOffer = {
   paymentMethod: 'gocardless' | 'stripe' | 'bank_transfer' | null;
   depositPence: number;
   depositDueAt: string | null;
+  initialPaymentConfirmationDueAt: string | null;
   balanceDuePence: number;
   balanceDueOn: string | null;
   paymentTermsSnapshot: PaymentTermsSnapshot | null;
   paymentReportedAt: string | null;
   paymentReceivedAt: string | null;
+  cancellationReason?: string | null;
   allocation: OfferAllocation | null;
 };
 
@@ -1281,6 +1298,7 @@ function normaliseCustomerBooking(row: Record<string, any>): CustomerBookingOffe
     paymentMethod: row.paymentMethod || null,
     depositPence: Number(row.depositPence || 0),
     depositDueAt: row.depositDueAt ? new Date(row.depositDueAt).toISOString() : null,
+    initialPaymentConfirmationDueAt: row.initialPaymentConfirmationDueAt ? new Date(row.initialPaymentConfirmationDueAt).toISOString() : null,
     balanceDuePence: Number(row.balanceDuePence || 0),
     balanceDueOn: row.balanceDueOn || null,
     paymentTermsSnapshot: row.paymentTermsSnapshot
@@ -1288,12 +1306,13 @@ function normaliseCustomerBooking(row: Record<string, any>): CustomerBookingOffe
       : null,
     paymentReportedAt: row.paymentReportedAt ? new Date(row.paymentReportedAt).toISOString() : null,
     paymentReceivedAt: row.paymentReceivedAt ? new Date(row.paymentReceivedAt).toISOString() : null,
+    cancellationReason: row.cancellationReason || null,
     allocation: row.allocation || null,
   };
 }
 
 const customerBookingSelect = `
-  SELECT bo.id::text AS "offerId", bo.public_id::text AS "offerReference",
+  SELECT (SELECT ba.details->>'reason' FROM booking_activity ba WHERE ba.provisional_booking_id=pb.id AND ba.event_type='booking_cancelled' ORDER BY ba.id DESC LIMIT 1) AS "cancellationReason", bo.id::text AS "offerId", bo.public_id::text AS "offerReference",
          pb.public_id::text AS "bookingReference", pb.customer_reference AS "customerReference", pb.property_id AS "propertyId",
          pb.arrival::text, pb.departure::text, pb.guests,
          pb.adults, pb.children, pb.infants, pb.pets,
@@ -1310,7 +1329,7 @@ const customerBookingSelect = `
          pb.guest_message AS "guestMessage",
          pb.status AS "bookingStatus", pb.created_at AS "requestCreatedAt", pb.request_journey_revision AS "requestJourneyRevision",
          pb.payment_method AS "paymentMethod", pb.deposit_pence AS "depositPence",
-         pb.deposit_due_at AS "depositDueAt", pb.balance_due_pence AS "balanceDuePence",
+         pb.deposit_due_at AS "depositDueAt", pb.initial_payment_confirmation_due_at AS "initialPaymentConfirmationDueAt", pb.balance_due_pence AS "balanceDuePence",
          pb.balance_due_on::text AS "balanceDueOn",
          pb.payment_terms_snapshot AS "paymentTermsSnapshot",
          pb.payment_reported_at AS "paymentReportedAt", pb.payment_received_at AS "paymentReceivedAt",
@@ -1429,7 +1448,7 @@ export type CustomerOfferResponseResult =
   | 'dates_unavailable'
   | 'not_found';
 
-async function resolveOfferPaymentTerms(client: PoolClient | ReturnType<typeof getPool>, planId: string, totalPence: number, arrival: string, acceptedAt = new Date()): Promise<PaymentTermsSnapshot> {
+async function resolveOfferPaymentTerms(client: PoolClient | ReturnType<typeof getPool>, planId: string, totalPence: number, arrival: string, acceptedAt = new Date(), confirmationDueAt?: string | Date | null): Promise<PaymentTermsSnapshot> {
   const paymentTermRows = await client.query(
     `SELECT r.id::text, r.plan_id::text AS "planId",
             r.rule_definition_id::text AS "ruleDefinitionId",
@@ -1443,7 +1462,7 @@ async function resolveOfferPaymentTerms(client: PoolClient | ReturnType<typeof g
       ORDER BY r.position, r.priority DESC, r.id`,
     [planId],
   );
-  return resolvePaymentTerms({
+  const terms = resolvePaymentTerms({
     rules: paymentTermRows.rows as PricingRule[],
     pricingPlanId: String(planId),
     pricingPlanVersion: Number(paymentTermRows.rows[0]?.planVersion),
@@ -1451,6 +1470,7 @@ async function resolveOfferPaymentTerms(client: PoolClient | ReturnType<typeof g
     acceptedAt,
     arrival,
   });
+  return confirmationDueAt ? { ...terms, initialPaymentDeadlineDays: 0, initialPaymentDueAt: new Date(confirmationDueAt).toISOString() } : terms;
 }
 
 export function paymentReviewKey(offerId: string, terms: PaymentTermsSnapshot): string {
@@ -1463,13 +1483,13 @@ export async function previewOfferPaymentTerms(token: string): Promise<PaymentTe
   if (!(await resolveBookingAccessCredential(token)).allowed) return null;
   const result = await getPool().query(`SELECT COALESCE(pb.pricing_plan_id,
     (SELECT id FROM pricing_plans WHERE property_id=pb.property_id AND status='published' LIMIT 1)) AS plan_id,
-    bo.total_pence, pb.arrival::text FROM provisional_bookings pb
+    bo.total_pence, pb.arrival::text, pb.initial_payment_confirmation_due_at FROM provisional_bookings pb
     JOIN booking_offers bo ON bo.provisional_booking_id=pb.id AND bo.customer_status='active'
     WHERE pb.public_id::text=$1 AND pb.booker_account_id=$2::uuid AND pb.status='offered'
     ORDER BY bo.published_at DESC,bo.id DESC LIMIT 1`, [token,currentBookerAccountId()]);
   const row = result.rows[0];
   if (!row?.plan_id) return null;
-  return resolveOfferPaymentTerms(getPool(), String(row.plan_id), Number(row.total_pence), row.arrival);
+  return resolveOfferPaymentTerms(getPool(), String(row.plan_id), Number(row.total_pence), row.arrival, new Date(), row.initial_payment_confirmation_due_at);
 }
 
 export async function respondToCustomerBookingOffer(
@@ -1492,7 +1512,7 @@ export async function respondToCustomerBookingOffer(
               bo.token_revoked_at,
               pb.public_id::text AS booking_reference, pb.property_id,
               pb.arrival::text, pb.departure::text, pb.status AS booking_status, pb.request_journey_revision,
-              pb.originated_as_bespoke,
+              pb.originated_as_bespoke, pb.initial_payment_confirmation_due_at,
               bo.total_pence AS offer_total_pence,
               COALESCE(
                 pb.pricing_plan_id,
@@ -1571,6 +1591,7 @@ export async function respondToCustomerBookingOffer(
       }
       return 'expired';
     }
+    if (await cancelOverdueInitialPaymentInTransaction(client, String(row.provisional_booking_id))) { await client.query('COMMIT'); return 'expired'; }
     if (row.customer_status !== 'active' || row.booking_status !== 'offered') {
       await client.query('ROLLBACK');
       return 'superseded';
@@ -1578,18 +1599,24 @@ export async function respondToCustomerBookingOffer(
 
     if (response === 'accept') {
       const property = getProperty(row.property_id);
-      const availabilityProperty = property ? getAvailabilityProperty(property) : undefined;
-      if (!property || !availabilityProperty) throw new Error(`Unknown booking property: ${row.property_id}`);
-      const linkedPropertyIds = getPropertiesSharingAvailability(property).map((candidate) => candidate.id);
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [availabilityProperty.id]);
-      const conflict = await hasBookingDateConflict(client, {
-        availabilityPropertyId: availabilityProperty.id,
-        propertyIds: linkedPropertyIds,
-        arrival: row.arrival,
-        departure: row.departure,
-        excludeBookingId: row.provisional_booking_id,
+      const resources = property ? getAvailabilityProperties(property) : [];
+      if (!property || !resources.length) throw new Error(`Unknown booking property: ${row.property_id}`);
+      const linkedPropertyIds = getPropertiesSharingAnyAvailability(property).flatMap(candidate => [candidate.id,candidate.listingSlug]);
+      for (const resource of resources) await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [resource.id]);
+      const conflicts = await Promise.all(resources.map(resource => hasBookingDateConflict(client, {
+        availabilityPropertyId: resource.id, propertyIds: linkedPropertyIds,
+        arrival: row.arrival, departure: row.departure, excludeBookingId: row.provisional_booking_id,
         applyAvailabilityOverrides: Boolean(row.originated_as_bespoke),
-      });
+      })));
+      const conflict = conflicts.some(Boolean);
+      if (row.request_journey_revision > 0) {
+        const current = await client.query(`SELECT id,version,requires_review FROM pricing_plans WHERE property_id=$1 AND status='published' FOR SHARE`, [property.id]);
+        const plan = current.rows[0];
+        const saved = await client.query('SELECT pricing_plan_id,pricing_plan_version FROM provisional_bookings WHERE id=$1', [row.provisional_booking_id]);
+        if (!plan || String(plan.id) !== String(saved.rows[0].pricing_plan_id) || plan.version !== saved.rows[0].pricing_plan_version || plan.requires_review) {
+          await client.query('ROLLBACK'); return 'superseded';
+        }
+      }
       if (conflict) {
         await client.query(
           `INSERT INTO booking_activity
@@ -1609,7 +1636,7 @@ export async function respondToCustomerBookingOffer(
         throw new Error('PAYMENT_TERMS_PRICING_PLAN_REQUIRED');
       }
       const acceptedAt = new Date();
-      const paymentTerms = await resolveOfferPaymentTerms(client, String(row.payment_terms_plan_id), Number(row.offer_total_pence), row.arrival, acceptedAt);
+      const paymentTerms = await resolveOfferPaymentTerms(client, String(row.payment_terms_plan_id), Number(row.offer_total_pence), row.arrival, acceptedAt, row.initial_payment_confirmation_due_at);
       if (paymentReview && paymentReview.key !== paymentReviewKey(String(row.id), paymentTerms)) {
         await client.query('ROLLBACK'); return 'superseded';
       }

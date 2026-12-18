@@ -71,9 +71,9 @@ for (const width of [390, 768, 1440]) {
       await expect(page.getByRole('heading', { name: 'Payment details' })).toBeVisible();
       await db.query('DELETE FROM provisional_bookings WHERE guest_name=$1', [name]);
       const promo = await page.request.post('/api/provisional-bookings/', { headers: { origin }, data: { ...request.postDataJSON(), submissionId: randomUUID(), promoCode: 'TEST', journeyMode: 'request' } });
-      expect(promo.status()).toBe(201); const pending = await promo.json(); expect(pending.status).toBe('pending');
+      expect(promo.status()).toBe(201); const pending = await promo.json(); expect(pending.status).toBe('offered');
       await page.goto(`${pending.managePath}payment/`);
-      await expect(page.getByRole('heading', { name: 'Your request is being reviewed' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Payment details' })).toBeVisible();
       const noLongerPriced = await page.request.post('/api/provisional-bookings/', { headers: { origin }, data: { ...stale, propertyId: 'bespoke-arrangement' } });
       expect(noLongerPriced.status()).toBe(409); expect((await noLongerPriced.json()).quote.pricingAvailable).toBe(false);
       if (width === 390) {

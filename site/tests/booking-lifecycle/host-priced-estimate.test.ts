@@ -4,15 +4,11 @@ import test from 'node:test';
 
 const source = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('host-decision standard stays expose a server-calculated published-price estimate', async () => {
-  const quoteRoute = await source('src/pages/api/quote.ts');
-
-  assert.match(quoteRoute, /const publishedQuote = property\.administratorPriced \? null : await getPublishedPricingQuote\(input\)/);
-  assert.match(quoteRoute, /requiresHostAgreement && publishedQuote\?\.result\.eligible/);
-  assert.match(quoteRoute, /estimatedPricing,/);
-  assert.match(quoteRoute, /administratorPriced: property\.administratorPriced === true/);
-  assert.match(quoteRoute, /hostDecisionRequired: requiresHostAgreement/);
-  assert.doesNotMatch(quoteRoute, /const publishedQuote = await getPublishedPricingQuote\(input\)/);
+test('public quotes classify suitability separately from explicit review',async()=>{
+ const quoteRoute=await source('src/pages/api/quote.ts');
+ assert.match(quoteRoute,/const quote = await getPublishedPricingQuote\(input\)/);
+ assert.match(quoteRoute,/decision\.bookingOutcome === 'unsuitable' \? 422 : 200/);
+ assert.doesNotMatch(quoteRoute,/hostDecisionRequired: requiresHostAgreement/);
 });
 
 test('compact and full forms label the calculated amount as an unconfirmed estimate', async () => {

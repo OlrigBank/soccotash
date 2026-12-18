@@ -253,3 +253,22 @@ Forecast figures are explicitly assumption-based. Published rule calculations an
 ## Sensible later enhancements
 
 Further pricing work can build on this foundation by adding scenario-to-scenario comparison, cleaning-cost rather than cleaning-income assumptions, payment schedules, booking approval/status controls, and historical demand forecasting once enough direct-booking data exists.
+
+## Review before payment
+
+Each pricing plan has a `requires_review` setting, defaulting to false. Change it
+in a draft using **Require review before payment** and publish the draft to make
+it live. Cloning copies the setting; changing a draft does not affect published
+quotes. The setting is audited. Availability, party suitability and a usable
+positive published price are required before either payment or review can proceed.
+See [plan-controlled booking](features/plan-controlled-booking.md).
+
+## First-payment confirmation deadline
+
+The [first-payment due-today policy](features/initial-payment-confirmation-deadline.md)
+overrides the historic `initial_payment_deadline` day count for published offers:
+make the deposit/full payment and confirm it by midnight UK time on the publication
+day. The rule remains in plan validation for compatibility; it cannot extend this
+fixed confirmation deadline. Deposit percentages and balance deadlines continue
+to come from the accepted plan. A rejected bank report grants the remainder of
+the rejection day to correct the payment.

@@ -76,6 +76,7 @@ export type PricingRule = {
 };
 
 export type PricingPlan = {
+  requiresReview?: boolean;
   id: string;
   propertyId: string;
   name: string;
@@ -242,7 +243,7 @@ export type PricingScenarioRun = {
 };
 
 export type PublishedPricingQuote = {
-  plan: { id: string; name: string; version: number; publishedAt: string | null };
+  plan: { id: string; name: string; version: number; publishedAt: string | null; requiresReview?: boolean };
   input: PricingSimulationInput;
   result: PricingSimulationResult;
 };

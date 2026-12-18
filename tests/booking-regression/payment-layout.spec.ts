@@ -76,6 +76,7 @@ test('only enabled payment methods are shown with stage-specific guidance', asyn
     await page.goto(`/__payment-preview/?state=${state}&card=disabled`);
     await expect(page.getByRole('navigation', { name: 'Payment method', exact: true })).toHaveCount(0);
     await expect(page.getByRole('article', { name: 'Credit or debit card' })).toHaveCount(0);
+    await expect(page.locator('.payment-main')).not.toContainText('Card payments are confirmed automatically.');
     await expect(page.locator('.payment-main')).toContainText(new RegExp(`The ${stage} of .* is payable by bank transfer`));
     await expect(page.getByText('Card payment is temporarily unavailable.', { exact: true })).toHaveCount(0);
     const url = new URL(page.url()); url.searchParams.set('method', 'card');

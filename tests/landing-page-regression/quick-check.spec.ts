@@ -135,7 +135,7 @@ test('validation, unavailable, host-priced and network-error results remain reco
   await page.keyboard.press('Escape');
   await fixtures(page, 'host');
   await panel.locator('[data-compact-booking-submit]').click();
-  await expect(panel.getByRole('link', { name: 'Continue with request' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Contact Olrig Bank to enquire' })).toBeVisible();
   await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
   await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
   await page.keyboard.press('Escape');
@@ -145,24 +145,16 @@ test('validation, unavailable, host-priced and network-error results remain reco
   await expect(panel.locator('[name="arrival"]')).not.toHaveValue('');
 });
 
-test('Bespoke continues with preferred dates without availability or quote requests', async ({ page }) => {
-  let checks = 0;
-  await page.route(/\/api\/(availability|quote)\//, route => { checks++; return route.fulfill({ json: {} }); });
-  await page.goto('/listings/bespoke/');
-  await chooseDates(page);
-  const panel = page.locator(panelSelector);
-  await panel.locator('[data-compact-booking-submit]').click();
-  await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-  await expect(panel.getByRole('link', { name: 'Start a bespoke request' })).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Start a bespoke request', exact: true })).toHaveCount(1);
-  await expect(panel.locator('[data-compact-booking-bespoke]')).toBeHidden();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
-  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
-  expect(checks).toBe(0);
-  await panel.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
-  await expect(page).toHaveURL(/\/book\/\?/);
-  await expect(panel.locator('[name=propertyId]')).toHaveValue('bespoke-arrangement');
-  expect(checks).toBe(0);
+test('unpriced Bespoke checks availability and offers enquiry without creating a booking', async ({page})=>{
+ let checks=0;
+ await page.route('**/api/availability/**',route=>{checks++;return route.fulfill({json:{blocks:[]}})});
+ await page.route('**/api/quote/**',route=>route.fulfill({json:{pricingAvailable:false,bookingOutcome:'price_unavailable',message:'A published price is unavailable for this stay.'}}));
+ await page.goto('/listings/bespoke/');await chooseDates(page);
+ const panel=page.locator(panelSelector);await panel.locator('[data-compact-booking-submit]').click();
+ await expect(panel.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+ await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('—');
+ await expect(panel.getByRole('button',{name:'Book',exact:true})).toHaveCount(0);
+ expect(checks).toBeGreaterThan(0);
 });
 
 test('the Stay link preserves the complete checked panel and Book continues to server revalidation', async ({ page }) => {
@@ -231,27 +223,16 @@ for (const storedState of ['missing', 'expired', 'mismatched', 'malformed', 'dis
   });
 }
 
-test('a restored host-priced estimate keeps the same total, guidance and action', async ({ page }) => {
-  await fixtures(page);
-  await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: false, estimatedPricing: { guestTotalPence: 89000, currency: 'GBP' } } }));
-  await page.goto('/');
-  await openHomeAvailability(page);
-  await chooseDates(page);
-  const panel = page.locator(panelSelector);
-  await panel.locator('[data-compact-booking-submit]').click();
-  await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£890.00');
-  const guidance = await panel.locator('[data-compact-booking-status]').textContent();
-  await chooseStay(page);
-  await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£890.00');
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Request to book');
-  await expect(panel.locator('[data-compact-booking-status]')).toHaveText(guidance!);
-  await page.keyboard.press('Escape');
-  await panel.locator('[data-compact-guests] summary').click();
-  await panel.getByRole('button', { name: 'Add pets' }).click();
-  await panel.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
-  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
-  await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
+test('an unpriced estimate cannot become a payable total after navigation',async({page})=>{
+ await fixtures(page);
+ await page.route('**/api/quote/**',route=>route.fulfill({json:{pricingAvailable:false,estimatedPricing:{guestTotalPence:89000,currency:'GBP'}}}));
+ await page.goto('/');await openHomeAvailability(page);await chooseDates(page);
+ const panel=page.locator(panelSelector);await panel.locator('[data-compact-booking-submit]').click();
+ await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('—');
+ await chooseStay(page);
+ await expect(panel.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+ await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('—');
+ await expect(panel.locator('[data-compact-booking-submit]')).toHaveText('Check availability');
 });
 
 test('an expired result cannot retain Book when the dates have become unavailable', async ({ page }) => {
@@ -318,11 +299,11 @@ test('an existing host-priced result remains available when moving from desktop 
   await chooseDates(page);
   const panel = page.locator(panelSelector);
   await panel.locator('[data-compact-booking-submit]').click();
-  await expect(panel.getByRole('link', { name: 'Continue with request' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Contact Olrig Bank to enquire' })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(panel.getByRole('dialog', { name: 'Quick Check result' })).toHaveCount(0);
   await expect(panel.locator('[data-compact-booking-status]')).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Continue with request' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Contact Olrig Bank to enquire' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
@@ -361,6 +342,7 @@ async function stayPriceFixtures(page: Page) {
   await page.route('**/api/quote/**', route => {
     const input = route.request().postDataJSON();
     requests.push(input);
+    if(input.propertyId === 'bespoke-arrangement') return route.fulfill({json:{pricingAvailable:false,bookingOutcome:'price_unavailable',message:'A published price is unavailable for this stay.'}});
     const totals: Record<string, number> = { cottage: 100000, 'main-house': 200000, 'whole-property': 300000 };
     return route.fulfill({ json: { pricingAvailable: true, guestTotalPence: totals[input.propertyId], currency: 'GBP' } });
   });
@@ -477,24 +459,18 @@ test('a late quote cannot overwrite a newer Stay dropdown choice', async ({ page
   await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£3,000.00');
 });
 
-test('Stay dropdown can enter and leave Bespoke without claiming an availability check', async ({ page }) => {
-  const requests = await stayPriceFixtures(page);
-  await page.goto('/listings/cottage/');
-  await chooseDates(page);
-  const panel = page.locator(panelSelector);
-  await chooseStay(page, 'bespoke-arrangement');
-  await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-  await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
-  await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
-  expect(requests).toHaveLength(0);
-  await page.goto('/');
-  await openHomeAvailability(page);
-  await expect(panel.locator('[name="propertyId"]')).toHaveValue('bespoke-arrangement');
-  await expect(panel.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-  await page.keyboard.press('Escape');
-  await chooseStay(page, 'cottage');
-  await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£1,000.00');
-  expect(requests).toHaveLength(1);
+test('Stay dropdown can enter an unpriced enquiry and return to a priced stay',async({page})=>{
+ const requests=await stayPriceFixtures(page);await page.goto('/listings/cottage/');await chooseDates(page);
+ const panel=page.locator(panelSelector);await chooseStay(page,'bespoke-arrangement');
+ await expect(panel.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+ await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('—');
+ await page.goto('/');await openHomeAvailability(page);
+ await expect(panel.locator('[name="propertyId"]')).toHaveValue('bespoke-arrangement');
+ await expect(panel.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+ await chooseStay(page,'cottage');
+ await expect(panel.locator('[data-compact-quick-total-value]')).toHaveText('£1,000.00');
+ expect(requests.some(r=>r.propertyId === 'bespoke-arrangement')).toBe(true);
+ expect(requests.filter(r=>r.propertyId === 'cottage')).toHaveLength(1);
 });
 
 test('edited dates and guest counts survive navigation without resurrecting the previous quote', async ({ page }) => {
@@ -536,7 +512,7 @@ test('changing to a listing with a longer minimum stay retains dates and explain
   await expect(panel.locator('[data-compact-booking-status]')).toContainText('at least 2 nights');
   await expect(panel.locator('[data-compact-quick-total]')).toBeVisible();
   await expect(panel.locator('[data-compact-quick-total]').locator('[data-compact-quick-total-value]')).toHaveText('—');
-  expect(requests).toHaveLength(0);
+  expect(requests.every(input=>input.propertyId === 'bespoke-arrangement')).toBe(true);
 });
 
 
@@ -621,4 +597,19 @@ test('fresh direct Cottage and booking visits retain its maximum capacity', asyn
   await expect(page.locator('[data-compact-guests-summary]')).toHaveText('4 adults');
   await page.goto('/book/');
   await expect(page.locator('[name="adults"]')).toHaveValue('4');
+});
+
+
+test('mobile unavailable-stay guidance sits above the dock without resizing it', async ({page}) => {
+  test.skip(page.viewportSize()!.width >= 700, 'Mobile dock recovery tray');
+  await page.goto('/listings/cottage/?arrival=2099-06-10&departure=2099-06-14&adults=5&children=0&infants=0&pets=0');
+  const guidance=page.getByRole('navigation',{name:'Booking alternatives'});
+  await expect(guidance).toBeVisible();
+  const tray=await page.locator('[data-compact-booking-response]').boundingBox();
+  const dock=await page.locator('[data-compact-booking-panel]').boundingBox();
+  expect(tray!.y+tray!.height).toBeLessThanOrEqual(dock!.y);
+  expect(tray!.y).toBeGreaterThanOrEqual(0);
+  await guidance.getByRole('link',{name:'Contact Olrig Bank to enquire'}).focus();
+  expect(await guidance.getByRole('link',{name:'Contact Olrig Bank to enquire'}).evaluate(e=>e.matches(':focus-visible'))).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -38,6 +38,7 @@ This document presents the executable rules used to decide whether a booking lif
 | `verify_balance_payment` | Verify balance payment | Verify the reported remaining balance while retaining confirmation. |
 | `verify_card_balance_payment` | Record card balance payment | Record a paid card balance while retaining confirmation. |
 | `reject_balance_payment_report` | Reject balance payment report | Reject the reported remaining balance while retaining confirmation. |
+| `cancel_unconfirmed_payment` | Cancel unconfirmed first payment | Cancel an unpaid booking when its UK midnight confirmation deadline has passed. |
 | `cancel_booking` | Cancel booking | Cancel an active booking or request and release the held dates. |
 | `delete_request` | Delete request | Permanently delete a pending or offered request under the existing guarded deletion rules. |
 
@@ -61,6 +62,9 @@ This document presents the executable rules used to decide whether a booking lif
 | `confirmed` | `verify_balance_payment` | Administrator | `confirmed` | Retain | Confirmation | `balance_payment_verified` |
 | `confirmed` | `verify_card_balance_payment` | System | `confirmed` | Retain | None | `card_balance_payment_verified` |
 | `confirmed` | `reject_balance_payment_report` | Administrator | `confirmed` | Retain | Reason | `balance_payment_report_rejected` |
+| `offered` | `cancel_unconfirmed_payment` | System | `cancelled` | Release | None | `booking_cancelled` |
+| `offer_accepted` | `cancel_unconfirmed_payment` | System | `cancelled` | Release | None | `booking_cancelled` |
+| `payment_pending` | `cancel_unconfirmed_payment` | System | `cancelled` | Release | None | `booking_cancelled` |
 | `pending` | `cancel_booking` | Administrator | `cancelled` | Release | Confirmation, Reason | `booking_cancelled` |
 | `offered` | `cancel_booking` | Administrator | `cancelled` | Release | Confirmation, Reason | `booking_cancelled` |
 | `offer_accepted` | `cancel_booking` | Administrator | `cancelled` | Release | Confirmation, Reason | `booking_cancelled` |

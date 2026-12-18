@@ -9,7 +9,7 @@ const { journey, startStep = 'details' } = Astro.props;
   <ol class="booking-progress" aria-label="Booking request progress">
     <li class="is-current" data-progress-step="1" aria-current="step"><span>1</span><strong>Check your stay</strong></li>
     <li data-progress-step="2"><span>2</span><strong>Your details</strong></li>
-    <li data-progress-step="3"><span>3</span><strong>Review and send request</strong></li>
+    <li data-progress-step="3"><span>3</span><strong>Make a payment</strong></li>
   </ol>
   <div data-stay-editor>
   <CompactBookingPanel source="booking" requestPage={true} quickCheck={true} autoSelectProperty={true} heading="Check your stay" idPrefix="request-stay" initialSelection={journey || undefined} bookingReference={journey?.reference} initialStep={startStep} />
@@ -46,7 +46,7 @@ const { journey, startStep = 'details' } = Astro.props;
       <div class="booking-field booking-field-wide">
         <label for="guest-promo-code">Promo code (optional)</label>
         <input id="guest-promo-code" name="promoCode" value={journey?.promoCode} maxlength="80" aria-describedby="promo-code-help" />
-        <p id="promo-code-help" class="booking-note">Promo code requires review. No discount has been applied to this total.</p>
+        <p id="promo-code-help" class="booking-note">Your code will be recorded. No discount has been applied to this total.</p>
       </div>
       <div class="booking-field booking-field-wide">
         <label for="guest-message">Message to Olrig Bank (optional)</label>
@@ -85,10 +85,9 @@ const { journey, startStep = 'details' } = Astro.props;
   let bookingReference = root?.dataset.bookingReference || '';
   let expectedRevision = Number(root?.dataset.journeyRevision || 0);
   const savedPets = JSON.parse(root?.dataset.savedPets || '[]');
-  const isStandard = (state = panel?.bookingPanel?.getState()) => state?.quote?.automaticOffer === true
-    && !form?.querySelector<HTMLInputElement>('[name="promoCode"]')?.value.trim();
+  const isStandard = (state = panel?.bookingPanel?.getState()) => state?.quote?.automaticOffer === true;
   function updateJourneyLabels() {
-    const standard = isStandard();
+    const standard = !panel?.bookingPanel?.getState().quote || isStandard();
     const step = root?.querySelector('[data-progress-step="3"] strong');
     if (step) step.textContent = standard ? 'Make a payment' : 'Review and send request';
     if (continueReview) continueReview.textContent = standard ? (bookingReference ? 'Save and continue to payment' : 'Continue to payment') : 'Continue to review';
@@ -136,6 +135,11 @@ const { journey, startStep = 'details' } = Astro.props;
     });
   }
 
+  root?.addEventListener('booking-panel-blocked', () => {
+    if (contact) contact.disabled = true;
+    setProgress(1);
+  });
+
   function renderPetDetails() {
     if (!petDetails || !petDetailRows) return;
     const count = Math.max(0, Number(panel?.bookingPanel?.getState().selection.pets || 0));
@@ -167,7 +171,7 @@ const { journey, startStep = 'details' } = Astro.props;
     submitReview.append(summary, total);
     const nextStep = document.createElement('p');
     const promoCode = String(new FormData(form!).get('promoCode') || '').trim();
-    nextStep.textContent = promoCode ? 'Promo code requires review. No discount has been applied to this total.'
+    nextStep.textContent = promoCode ? 'Your code will be recorded. No discount has been applied to this total.'
       : quote?.reviewReason || (quote?.automaticOffer ? 'Send your request to receive an offer at this total. You can then accept or decline it.' : 'This request requires review before an offer can be made.');
     submitReview.append(nextStep);
     if (quote?.lines?.length) {
@@ -271,7 +275,7 @@ const { journey, startStep = 'details' } = Astro.props;
       add(`Pet ${index + 1}`, [value('[data-pet-species]') === 'other' ? value('[data-pet-other]') : value('[data-pet-species]'), value('[data-pet-breed]'), value('[data-pet-size]'), row.querySelector<HTMLInputElement>('[data-pet-service]')?.checked ? 'Service animal' : ''].filter(Boolean).join(' · '));
     }
     const promoCode = String(data.get('promoCode') || '').trim();
-    add('Promo code', promoCode ? `${promoCode} — Promo code requires review. No discount has been applied to this total.` : 'Not supplied');
+    add('Promo code', promoCode ? `${promoCode} — Your code will be recorded. No discount has been applied to this total.` : 'Not supplied');
     add('Message to Olrig Bank', String(data.get('message') || '').trim() || 'Not supplied');
   }
   continueReview?.addEventListener('click', () => {
@@ -336,6 +340,10 @@ const { journey, startStep = 'details' } = Astro.props;
       const body = await response.json();
       if (!response.ok) {
         if (body.verificationRequired) { root?.querySelector('[data-booker-verification]')?.dispatchEvent(new Event('booker-verification-required')); setProgress(2); status.textContent = body.error; return; }
+        if (body.quote?.bookingOutcome && !['payment','review'].includes(body.quote.bookingOutcome)) {
+          panel?.bookingPanel?.setQuote(body.quote);
+          setProgress(1);status.textContent=body.error;return;
+        }
         if (response.status === 409 && body.quote && typeof body.quote === 'object') {
           panel?.bookingPanel?.setQuote(body.quote as PanelQuote);
           reviewedState = panel?.bookingPanel?.getState() || null;

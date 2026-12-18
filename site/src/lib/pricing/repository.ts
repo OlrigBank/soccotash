@@ -18,6 +18,7 @@ import type {
 } from './types';
 
 type PlanRow = {
+  requires_review: boolean;
   id: string | number;
   property_id: string;
   name: string;
@@ -91,6 +92,7 @@ function planFromRow(row: PlanRow, rules: PricingRule[] = []): PricingPlan {
   return {
     id: String(row.id),
     propertyId: row.property_id,
+    requiresReview: row.requires_review === true,
     name: row.name,
     status: row.status,
     currency: row.currency,
@@ -259,8 +261,8 @@ export async function createDraftFromPlan(
     );
     const created = await client.query<PlanRow>(
       `INSERT INTO pricing_plans
-       (property_id, name, status, currency, version, based_on_plan_id, created_by)
-       VALUES ($1, $2, 'draft', $3, $4, $5, $6)
+       (property_id, name, status, currency, version, based_on_plan_id, created_by, requires_review)
+       VALUES ($1, $2, 'draft', $3, $4, $5, $6, $7)
        RETURNING *`,
       [
         source.property_id,
@@ -269,6 +271,7 @@ export async function createDraftFromPlan(
         versionResult.rows[0].version,
         source.id,
         adminUserId,
+        source.requires_review,
       ],
     );
     const newPlanId = String(created.rows[0].id);
@@ -722,4 +725,9 @@ async function compactRulePositions(planId: string): Promise<void> {
     planId,
     result.rows.map((row) => String(row.id)),
   );
+}
+
+export async function setDraftPlanReview(planId: string, requiresReview: boolean): Promise<void> {
+  const result = await getPool().query(`UPDATE pricing_plans SET requires_review=$2, updated_at=NOW() WHERE id=$1 AND status='draft'`, [planId, requiresReview]);
+  if (!result.rowCount) throw new Error('DRAFT_PLAN_NOT_FOUND');
 }

@@ -9,6 +9,8 @@ export type StaySelection = {
 };
 
 export type PanelQuote = {
+  bookingOutcome?: import('./direct-offer').BookingOutcome;
+  reasonCodes?: string[];
   automaticOffer?: boolean;
   reviewReason?: string | null;
   pricingAvailable?: boolean;

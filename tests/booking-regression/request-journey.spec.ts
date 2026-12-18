@@ -161,19 +161,17 @@ test('standard bookings continue from verified details and edit the same booking
   await anonymous.close();
 });
 
-test('bespoke requests and promo codes retain review and explicit submission', async ({ page }) => {
-  for (const bespoke of [true, false]) {
-    await page.goto(`/__request-preview/${bespoke ? '?bespoke=1' : ''}`);
-    await page.getByLabel('Booker name').fill('Review Example');
-    await page.getByLabel('Booker email').fill('journey@example.test');
-    if (!bespoke) await page.getByLabel('Promo code (optional)').fill('REVIEW');
-    await expect(page.locator('[data-progress-step="3"]')).toContainText('Review and send request');
-    await page.getByRole('button', { name: 'Continue to review' }).click();
-    await expect(page.locator('[data-booking-review]')).toBeVisible();
-    await page.getByRole('button', { name: 'Request booking', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Your request is being reviewed' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Edit contact details' })).toHaveCount(0);
-  }
+test('unpriced bespoke enquiries block payment and explicit review retains submission', async ({page}) => {
+  await page.goto('/__rules-preview/?mode=unpriced');
+  await expect(page.getByRole('link',{name:'Contact Olrig Bank to enquire'})).toBeVisible();
+  await expect(page.locator('[data-booking-contact]')).toBeHidden();
+  await page.goto('/__rules-preview/?mode=review');
+  await page.getByRole('button',{name:'Continue to your details',exact:true}).click();
+  await page.getByLabel('Booker name').fill('Review Example');
+  await page.getByLabel('Booker email').fill('journey@example.test');
+  await page.getByRole('button',{name:'Continue to review',exact:true}).click();
+  await page.getByRole('button',{name:'Request booking',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Your request is being reviewed'})).toBeVisible();
 });
 
 for (const method of ['bank', 'card']) test(`accept the summary and terms when starting ${method} payment`, async ({ page, context }) => {
@@ -324,4 +322,58 @@ test('native browser clipboard copies and pre-fills a new guide entry', async ({
   await expect(editor).toBeVisible();
   await expect(editor.locator('[name="title"]')).toHaveValue(copiedTitle);
   await expect(editor.locator('[name="entryId"]')).toHaveValue('');
+});
+
+
+test('first-payment schedule emphasises today, retains reported transfers and supports full payment', async ({page}) => {
+  await page.goto('/__request-preview/');
+  await page.getByLabel('Booker name').fill('Payment Deadline Example');
+  await page.getByLabel('Booker email').fill('journey@example.test');
+  await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
+  await expect(page).toHaveURL(/\/payment\/$/);
+  const paymentUrl=page.url();
+  await expect(page.getByRole('heading',{name:'Your first payment is due today'})).toBeVisible();
+  await expect(page.locator('.payment-schedule')).toContainText('2 payments');
+  await expect(page.locator('.payment-schedule')).toContainText('Due today');
+  await expect(page.locator('.payment-schedule')).toContainText(/before midnight/i);
+  const schedule=page.locator('.payment-schedule summary');await schedule.focus();await page.keyboard.press('Enter');
+  await expect(page.locator('.payment-schedule-list')).toBeHidden();await page.keyboard.press('Enter');
+  await expect(page.locator('.payment-schedule-list')).toBeVisible();
+  await page.getByRole('link',{name:'Bank transfer',exact:true}).click();
+  await expect(page.getByText('We can only confirm your booking after checking that your payment has been received.',{exact:false})).toBeVisible();
+  await page.getByRole('checkbox',{name:/I have reviewed and accept/}).check();
+  await page.getByRole('button',{name:'Request bank transfer details',exact:true}).click();
+  await page.getByRole('checkbox',{name:'I confirm that I have sent this bank transfer.'}).check();
+  await page.getByRole('button',{name:'Report bank transfer sent',exact:true}).click();
+  await page.goto(paymentUrl);
+  await expect(page.getByRole('heading',{name:'Bank transfer awaiting verification'})).toBeVisible();
+  await expect(page.locator('.payment-schedule')).toContainText('Confirmation received');
+  await expect(page.getByRole('heading',{name:'Your first payment is due today'})).toHaveCount(0);
+  await page.goto('/__request-preview/?full=1');
+  await page.getByLabel('Booker name').fill('Full Payment Deadline Example');
+  await page.getByLabel('Booker email').fill('journey@example.test');
+  await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
+  await expect(page.locator('.payment-schedule')).toContainText('1 payment');
+  await expect(page.locator('.payment-schedule')).toContainText('Full payment');
+  await expect(page.locator('.payment-schedule')).not.toContainText('Payment 2');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the unattended worker cancels an unconfirmed first payment and payment cannot be resumed', async ({page,request},testInfo) => {
+  test.skip(testInfo.project.name !== 'phone','One unattended timer check; all widths cover the schedule.');
+  await page.goto('/__request-preview/');
+  await page.getByLabel('Booker name').fill('Unconfirmed Deadline Example');
+  await page.getByLabel('Booker email').fill('journey@example.test');
+  await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
+  await expect(page).toHaveURL(/\/payment\/$/);
+  const paymentUrl=page.url();const reference=new URL(paymentUrl).pathname.split('/')[3];
+  const fixture=`/__confirmation-deadline-preview/?reference=${reference}`;
+  expect((await request.post(fixture)).status()).toBe(200);
+  // This fixture reads the database directly. It does not run the sweeper or
+  // visit an application route, so the background timer must perform the work.
+  await expect.poll(async()=> (await (await request.get(fixture)).json()).status,{timeout:40000,intervals:[500,1000,2000]}).toBe('cancelled');
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Payment is unavailable'})).toBeVisible();
+  await expect(page.getByText('The guest did not confirm the first payment before midnight (UK time).',{exact:false})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Request bank transfer details',exact:true})).toHaveCount(0);
 });
