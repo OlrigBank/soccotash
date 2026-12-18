@@ -1,3 +1,5 @@
+import { cancelOverdueInitialPaymentInTransaction } from './payment-confirmation-deadline.ts';
+import { lockAndCheckBookingResources } from './resource-availability.ts';
 import { currentBookerAccountId } from '../booker/context.ts';
 import { resolveBookingAccessCredential } from './booking-access.ts';
 import type { PoolClient } from 'pg';
@@ -37,6 +39,7 @@ export type ReportManualBankTransferResult =
   | 'not_found';
 
 export type AdministratorPaymentDecisionResult =
+  | 'dates_unavailable'
   | 'verified'
   | 'rejected'
   | 'transition_not_allowed'
@@ -154,6 +157,8 @@ export async function reportManualBankTransfer(token: string): Promise<ReportMan
     }
 
     const row = selected.rows[0];
+    if (await cancelOverdueInitialPaymentInTransaction(client,String(row.id))) {await client.query('COMMIT');return 'payment_not_due';}
+
     const payments = await client.query(
       `SELECT id, public_id::text, stage, status
          FROM booking_payments
@@ -287,7 +292,7 @@ export async function verifyReportedPayment(
   try {
     await client.query('BEGIN');
     const selected = await client.query(
-      `SELECT pb.id, pb.status, bp.id AS payment_id, bp.public_id::text AS payment_reference,
+      `SELECT pb.id, pb.status, pb.property_id, pb.arrival::text, pb.departure::text, pb.originated_as_bespoke, bp.id AS payment_id, bp.public_id::text AS payment_reference,
               bp.stage, bp.status AS payment_status, bp.amount_pence, bp.currency,
               bp.booking_offer_id AS offer_id
          FROM provisional_bookings pb
@@ -305,6 +310,10 @@ export async function verifyReportedPayment(
     if (row.payment_status !== 'reported') {
       await client.query('ROLLBACK');
       return 'transition_not_allowed';
+    }
+
+    if (row.stage !== 'balance' && await lockAndCheckBookingResources(client, row)) {
+      await client.query('ROLLBACK'); return 'dates_unavailable';
     }
     const action = row.stage === 'balance' ? 'verify_balance_payment' : 'verify_payment';
     let plan: PaymentTransitionPlan;
@@ -389,7 +398,7 @@ export async function rejectReportedPayment(
   try {
     await client.query('BEGIN');
     const selected = await client.query(
-      `SELECT pb.id, pb.status, bp.id AS payment_id, bp.public_id::text AS payment_reference,
+      `SELECT pb.id, pb.status, pb.property_id, pb.arrival::text, pb.departure::text, pb.originated_as_bespoke, bp.id AS payment_id, bp.public_id::text AS payment_reference,
               bp.stage, bp.status AS payment_status, bp.amount_pence, bp.currency,
               bp.booking_offer_id AS offer_id
          FROM provisional_bookings pb
@@ -437,6 +446,8 @@ export async function rejectReportedPayment(
             SET status = $2,
                 payment_method = NULL,
                 payment_reported_at = NULL,
+                initial_payment_confirmation_due_at = booking_initial_payment_deadline(clock_timestamp()),
+                deposit_due_at = booking_initial_payment_deadline(clock_timestamp()),
                 payment_received_at = NULL,
                 confirmed_at = NULL
           WHERE id = $1 AND status = $3

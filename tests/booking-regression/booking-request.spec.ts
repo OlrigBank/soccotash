@@ -1,3 +1,4 @@
+import { reviewPlanFixture } from '../support/review-plan-fixture';
 import { test, expect } from '@playwright/test';
 import pg from 'pg';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
@@ -22,6 +23,7 @@ test('E11 persists a non-notifying request and resumes its private page', async 
     database: process.env.POSTGRES_DB || 'soccotash',
   });
   await database.connect();
+  const restorePlan = await reviewPlanFixture(database);
   let accountId = '';
   try {
     accountId = (await database.query('INSERT INTO booker_accounts DEFAULT VALUES RETURNING id')).rows[0].id;
@@ -37,10 +39,10 @@ test('E11 persists a non-notifying request and resumes its private page', async 
       expect(response.status()).toBe(400);
       expect((await response.json()).error).toContain('promo code');
     }
-    // Far-future Bespoke dates do not affect standard availability or create a hold.
+    // A priced plan explicitly requires review; no customer notification is sent.
     await page.goto('/book/?propertyId=bespoke-arrangement&arrival=2099-10-19&departure=2099-10-23&adults=3&children=1&infants=1&pets=1');
-    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-    await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
+    await expect(page.locator('[data-compact-booking-status]')).toContainText('requires review before payment');
+    await page.getByRole('button', { name: 'Continue to your details', exact: true }).click();
     await page.getByLabel('Booker name').fill(name);
     await page.getByLabel('Mobile number').fill('+441632960123');
     await expect(page.getByLabel('Booker email')).toHaveValue('');
@@ -75,11 +77,13 @@ test('E11 persists a non-notifying request and resumes its private page', async 
     await page.goto(`/admin/bookings/${saved.rows[0].public_id}/reservation/`);
     await expect(page.locator('[data-booking-promo-code]')).toContainText('Autumn-Test');
     await expect(page.locator('[data-booking-promo-code]')).toContainText('no automatic discount');
+    const quote = await (await page.request.post('/api/quote/', { data: { propertyId: 'bespoke-arrangement', arrival: '2099-10-19', departure: '2099-10-23', adults: 2 } })).json();
+    const reviewedPricing = { pricingAvailable: true, planId: quote.plan.id, planVersion: quote.plan.version, guestTotalPence: quote.guestTotalPence };
     // Missing and blank optional codes retain compatibility and persist as NULL.
     for (const promoCode of [undefined, '   ']) {
       const response = await page.request.post('/api/provisional-bookings/', {
         headers: { origin },
-        data: { submissionId: randomUUID(), propertyId: 'bespoke-arrangement', arrival: '2099-10-19', departure: '2099-10-23', adults: 2, children: 0, infants: 0, pets: 0, name, telephone: '+441632960123', promoCode },
+        data: { submissionId: randomUUID(), propertyId: 'bespoke-arrangement', arrival: '2099-10-19', departure: '2099-10-23', adults: 2, children: 0, infants: 0, pets: 0, name, telephone: '+441632960123', promoCode, reviewedPricing },
       });
       expect(response.status()).toBe(201);
     }
@@ -89,6 +93,7 @@ test('E11 persists a non-notifying request and resumes its private page', async 
     await database.query('DELETE FROM provisional_bookings WHERE guest_name=$1', [name]);
     if (accountId) { await database.query('DELETE FROM booker_identities WHERE account_id=$1',[accountId]); await database.query('DELETE FROM booker_accounts WHERE id=$1',[accountId]); }
     await database.query('DELETE FROM admin_users WHERE email=$1', [adminEmail]);
+    await restorePlan();
     await database.end();
   }
 });

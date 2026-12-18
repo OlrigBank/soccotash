@@ -38,22 +38,10 @@ test('the Admin calendar explains that overrides preserve underlying entries', a
     'creation controls must render only on requested nights during a Bespoke review');
 });
 
-test('Bespoke requests start a conversation without consulting availability', async () => {
-  const component = await readFile(
-    new URL('../../src/components/CompactBookingPanel.astro', import.meta.url),
-    'utf8',
-  );
-  const quoteRoute = await readFile(new URL('../../src/pages/api/quote.ts', import.meta.url), 'utf8');
-  const repository = await readFile(
-    new URL('../../src/lib/booking/repository.ts', import.meta.url),
-    'utf8',
-  );
-
-  assert.match(component, /if \(!hasCalendarStay\(\)\)/);
-  assert.match(component, /else if \(!isBespoke\(\)\)/);
-  assert.match(component, /Preferred dates only. Availability requires review/);
-  assert.match(quoteRoute, /propertyId !== 'bespoke-arrangement' && \(await getBlocks/);
-  assert.match(repository, /if \(property\.id !== 'bespoke-arrangement'\) \{/);
+test('priced requests use shared resources while legacy bespoke enquiries remain non-blocking', async () => {
+ const repository=await readFile(new URL('../../src/lib/booking/repository.ts',import.meta.url),'utf8');
+ assert.match(repository,/getAvailabilityProperties\(property\)/);
+ assert.match(repository,/property\.id !== 'bespoke-arrangement' \|\| input\.pricingQuote/);
 });
 
 test('the Bespoke Reservation panel hands date review to the contextual calendar', async () => {

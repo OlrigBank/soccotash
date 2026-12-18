@@ -74,6 +74,11 @@ const nextJulyDeparture = `${new Date().getUTCFullYear() + 1}-07-12`;
           <div><p class="eyebrow">Calculation order</p><h2 id="pricing-plan-heading">{selectedPlan.name}</h2></div>
           <span class:list={['status-badge', `status-${selectedPlan.status}`]}>{selectedPlan.status}</span>
         </div>
+        <form id="plan-review-form" class="admin-form">
+          <label class="plan-review-choice"><input type="checkbox" aria-describedby="plan-review-help" name="requiresReview" checked={selectedPlan.requiresReview === true} disabled={!editable} /> Require review before payment</label>
+          <p id="plan-review-help">When published, this setting sends suitable, available, priced stays for review. Otherwise customers can continue to payment.</p>
+          {editable && <button class="small-action" type="submit">Save booking setting</button>}
+        </form>
         {editable ? <form id="rename-plan-form" class="pricing-inline-form"><label>Plan name<input name="name" value={selectedPlan.name} maxlength="160" /></label><button class="small-action" type="submit">Rename</button></form> : <p class="pricing-readonly-note">Published and archived plans are read-only. Duplicate this plan to make changes.</p>}
         {planConflicts.length > 0 && <section class="pricing-plan-conflicts" aria-labelledby="pricing-conflicts-heading"><h3 id="pricing-conflicts-heading">Plan checks</h3><ul>{planConflicts.map((item) => <li class={`conflict-${item.severity}`}><strong>{item.severity}</strong><span>{item.message}</span></li>)}</ul></section>}
         <div class="pricing-rule-list" id="pricing-rule-list" data-plan-id={selectedPlan.id} data-editable={editable ? 'true' : 'false'}>
@@ -162,6 +167,16 @@ const nextJulyDeparture = `${new Date().getUTCFullYear() + 1}-07-12`;
     try {
       await pricingAction({ action: 'publishPlan', planId: selectedPlanId });
       window.location.reload();
+    } catch (error) { showMessage(error.message, true); }
+  });
+
+  document.querySelector('#plan-review-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!(form instanceof HTMLFormElement)) return;
+    try {
+      await pricingAction({ action: 'setPlanReview', planId: selectedPlanId, requiresReview: new FormData(form).has('requiresReview') });
+      showMessage('Booking setting saved in this draft. Publish the plan to make it live.');
     } catch (error) { showMessage(error.message, true); }
   });
 
@@ -329,3 +344,8 @@ const nextJulyDeparture = `${new Date().getUTCFullYear() + 1}-07-12`;
     }
   });
 </script>
+
+<style>
+  #plan-review-form .plan-review-choice { display:flex; align-items:flex-start; gap:.65rem; }
+  #plan-review-form input[type="checkbox"] { width:1.2rem; min-height:1.2rem; height:1.2rem; margin:.2rem 0 0; padding:0; flex:0 0 auto; }
+</style>

@@ -18,7 +18,7 @@ test('compact booking panel uses authoritative availability and quote APIs', asy
   assert.match(component, /recommendation\.dataset\.slug = selected\.listingSlug/);
   assert.match(component, /quickTotalValue\.textContent = money\(guestTotalPence, currency\)/);
   assert.match(component, /submit\.textContent = requestPage \? 'Continue to your details' : 'Book'/);
-  assert.match(component, /submit\.textContent = isBespoke\(\) \? 'Start a bespoke request'/);
+  assert.match(component, /quote\.bookingOutcome && !\['payment', 'review'\]\.includes/);
   assert.match(component, /data-compact-quick-message/);
   assert.match(component, /quickMessage\.textContent = "You won't be charged yet\."/);
   assert.match(component, /result\.hidden = true;/);
@@ -30,7 +30,7 @@ test('compact booking panel exposes honest unavailable, host-priced, error and b
   assert.match(component, /Those dates are unavailable/);
   assert.match(component, /This is an indication, continue to get a confirmed quote/);
   assert.match(component, /Please try again or continue to the full request form/);
-  assert.match(component, /Start a bespoke request/);
+  assert.match(component, /Contact Olrig Bank to enquire/);
   assert.match(component, /does not reserve or block the dates/);
   assert.doesNotMatch(component, />Reserve</);
   assert.doesNotMatch(component, />Book now</);

@@ -113,9 +113,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       channel: 'direct',
       cancellationPlan: 'flexible',
     };
-    const pricingQuote = property.administratorPriced || occupancyAssessment.result.outcome !== 'standard'
-      ? null
-      : await getPublishedPricingQuote(pricingInput);
+    const pricingQuote = await getPublishedPricingQuote(pricingInput);
     const reviewedPricing = input.reviewedPricing && typeof input.reviewedPricing === 'object'
       ? input.reviewedPricing as Record<string, unknown>
       : null;
@@ -134,14 +132,8 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
             : 'The published price is no longer available. Review the updated enquiry details and submit again.',
           quote: pricingQuote ? { ...publicQuotePayload(pricingQuote), ...directOfferDecision({ propertyId: property.id, administratorPriced: property.administratorPriced, occupancyOutcome: occupancyAssessment.result.outcome, promoCode, pricingQuote }) } : {
             pricingAvailable: false,
-            administratorPriced: property.administratorPriced === true || occupancyAssessment.result.outcome !== 'standard',
-            eligible: true,
-            occupancyAssessment: { ...occupancyAssessment.result, standardThresholds: occupancyAssessment.standardThresholds },
-            message: occupancyAssessment.result.outcome !== 'standard'
-              ? occupancyAssessment.result.reasons.map((reason) => reason.message).join(' ')
-              : property.administratorPriced
-              ? 'Price to be agreed. This request requires review before an offer can be made.'
-              : 'Price to be agreed. This request requires review before an offer can be made.',
+            ...directOfferDecision({propertyId:property.id,occupancyOutcome:occupancyAssessment.result.outcome,pricingQuote:null}),
+
           },
         }, { status: 409, headers: { 'cache-control': 'no-store' } });
       }
@@ -156,8 +148,11 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
 
     const decision = directOfferDecision({ propertyId: property.id, administratorPriced: property.administratorPriced,
       occupancyOutcome: occupancyAssessment.result.outcome, promoCode, pricingQuote });
+    if (!['payment', 'review'].includes(decision.bookingOutcome)) {
+      return Response.json({ error: decision.message, ...decision, quote: { ...(pricingQuote ? publicQuotePayload(pricingQuote) : {pricingAvailable:false}), ...decision } }, { status: 422 });
+    }
     if (input.journeyMode === 'payment' && !decision.automaticOffer) {
-      return Response.json({ error: 'This stay now requires review. Check the updated details before sending your request.',
+      return Response.json({ error: decision.message,
         quote: { ...(pricingQuote ? publicQuotePayload(pricingQuote) : { pricingAvailable: false }), ...decision },
       }, { status: 409 });
     }

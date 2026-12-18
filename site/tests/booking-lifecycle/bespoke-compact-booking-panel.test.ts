@@ -21,16 +21,9 @@ test('the Bespoke listing is fixed to the administrator-priced arrangement', asy
   assert.match(listingTemplate, /bespokeListing \? 'Want to discuss your plans first\?'/);
 });
 
-test('Bespoke is rendered as an enquiry before JavaScript and bypasses live checking', async () => {
-  const component = await source('src/components/CompactBookingPanel.astro');
-
-  assert.match(component, /fixedBespoke \? 'Begin an enquiry' : 'Check a stay'/);
-  assert.match(component, /fixedBespoke \? 'Start a bespoke request' : submitLabel/);
-  assert.match(component, /data-compact-booking-bespoke hidden=\{!fixedBespoke \|\| quickCheck\}/);
-  assert.match(component, /This does not reserve or block the dates. Accommodation, availability and price require review/);
-
-  const bespokeBranch = component.match(/if \(isBespoke\(\)\) \{([\s\S]*?)\n\s*return;\n\s*\}/)?.[1] ?? '';
-  assert.match(bespokeBranch, /Accommodation, availability and price require review/);
-  assert.match(bespokeBranch, /continueLink\('Start a bespoke request'\)/);
-  assert.doesNotMatch(bespokeBranch, /fetch\(|appear available|guestTotalPence|pricingAvailable: true/);
+test('Bespoke uses the shared quote outcome and exposes an enquiry when unpriced', async () => {
+ const component=await source('src/components/CompactBookingPanel.astro');
+ assert.match(component,/data-booking-outcome-guidance/);
+ assert.match(component,/Contact Olrig Bank to enquire/);
+ assert.doesNotMatch(component,/checkedQuote = \{ pricingAvailable: false, administratorPriced: true \}/);
 });

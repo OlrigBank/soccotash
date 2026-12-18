@@ -24,7 +24,7 @@ export async function createReservationFixture() {
     const booking = (await database.query(`INSERT INTO provisional_bookings(property_id,arrival,departure,guests,adults,children,infants,pets,guest_name,guest_email,booker_account_id)
       VALUES('bespoke-arrangement','2099-10-19','2099-10-23',2,2,0,0,0,$1,'',$2) RETURNING id, public_id::text AS reference`, [name,accountId])).rows[0];
     const setStatus = async status => {
-      await database.query('UPDATE provisional_bookings SET status=$2,deposit_pence=20000,balance_due_pence=80000,balance_due_on=$3 WHERE id=$1', [booking.id,status,'2099-09-01']);
+      await database.query('UPDATE provisional_bookings SET status=$2,initial_payment_confirmation_due_at=booking_initial_payment_deadline(clock_timestamp()),deposit_pence=20000,balance_due_pence=80000,balance_due_on=$3 WHERE id=$1', [booking.id,status,'2099-09-01']);
       if (status !== 'pending') {
         await database.query('DELETE FROM booking_offers WHERE provisional_booking_id=$1', [booking.id]);
         await database.query(`INSERT INTO booking_offers(provisional_booking_id,line_items,total_pence,recipient_email,subject,customer_status,published_at,valid_until,delivery_status)

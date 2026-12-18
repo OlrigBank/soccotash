@@ -72,7 +72,9 @@
     "test:plaque": "npm run build && playwright test --config=playwright.plaque.config.ts",
     "docker:dev:up": "docker compose -f compose.yaml -f compose.dev.yaml up --build -d site",
     "docker:dev:logs": "docker compose -f compose.yaml -f compose.dev.yaml logs -f site",
-    "docker:dev:down": "docker compose -f compose.yaml -f compose.dev.yaml stop site"
+    "docker:dev:down": "docker compose -f compose.yaml -f compose.dev.yaml stop site",
+    "test:booking-rules": "playwright test --config=playwright.booking-rules.config.ts",
+    "generate:booking-rule-scenarios": "node scripts/booking-rule-scenarios.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

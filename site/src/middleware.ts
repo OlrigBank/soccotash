@@ -1,3 +1,4 @@
+import { ensurePaymentConfirmationWorker } from './lib/booking/payment-confirmation-deadline.ts';
 import { isSameBookerOrigin } from './lib/booker/origin.ts';
 import { sessionAccount } from './lib/booker/accounts.ts';
 import { bookerContext, validBookingReference } from './lib/booker/context.ts';
@@ -76,4 +77,8 @@ const bookerMiddleware = defineMiddleware(async (context, next) => {
     return privateHeaders(await next());
   });
 });
-export const onRequest = sequence(bookerMiddleware, adminMiddleware);
+const paymentDeadlineMiddleware = defineMiddleware(async (context,next) => {
+  if (!context.isPrerendered) ensurePaymentConfirmationWorker();
+  return next();
+});
+export const onRequest = sequence(paymentDeadlineMiddleware, bookerMiddleware, adminMiddleware);

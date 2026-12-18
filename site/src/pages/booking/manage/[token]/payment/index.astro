@@ -1,4 +1,5 @@
 ---
+import { confirmationDeadlineLabel } from '../../../../../lib/booking/payment-confirmation-deadline.ts';
 import { currentBookerAccountId } from '../../../../../lib/booker/context.ts';
 import { getEditableRequestJourney } from '../../../../../lib/booking/request-journey.ts';
 import BookerLayout from '../../../../../layouts/BookerLayout.astro';
@@ -84,6 +85,14 @@ const initialAmount = previewTerms?.initialPaymentPence ?? offer.depositPence;
 const remainingAmount = previewTerms?.balanceDuePence ?? offer.balanceDuePence;
 const amountPence = balanceDue ? offer.balanceDuePence : initialAmount;
 const stageLabel = balanceDue ? 'Remaining balance' : remainingAmount > 0 ? 'Deposit' : 'Full payment';
+const confirmationDueAt = offer.initialPaymentConfirmationDueAt || offer.depositDueAt;
+const initialVerified = verifiedDeposit || verifiedFull;
+const firstPaymentRequired = !balanceDue && !initialVerified && due;
+const confirmationDate = confirmationDueAt ? confirmationDeadlineLabel(confirmationDueAt) : null;
+const initialScheduleAmount = terms?.initialPaymentPence ?? offer.depositPence;
+const hasSchedule = !awaitingOffer && Boolean(terms || initialScheduleAmount > 0);
+const inactive = ['cancelled','declined','expired'].includes(offer.bookingStatus);
+
 const money = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: offer.currency }).format(pence / 100);
 const date = (value: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`));
 const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' && offer.bookingStatus !== 'confirmed'
@@ -105,7 +114,7 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
     {error && <p class="payment-alert" role="alert">{error}</p>}
     {checkoutMessage && <p class="payment-alert" role="status">{checkoutMessage}</p>}
     {due && !reported && <div class="payment-mobile-bar" aria-label="Payment due">
-      <div><small>{stageLabel} due</small><strong>{money(amountPence)}</strong></div>
+      <div><small>{stageLabel} due{firstPaymentRequired ? " today" : ""}</small><strong>{money(amountPence)}</strong></div>
       <a href="#methods-heading">{methodCount > 1 ? 'Choose payment method' : 'View payment details'}</a>
     </div>}
     <div class="payment-layout"><div class="payment-main payment-panel">
@@ -114,6 +123,11 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
         <a class="payment-secondary" href={`/booking/manage/${token}/reservation/`}>View request details</a></section>}
       {offerReady && !previewTerms && <p class="payment-alert" role="status">Payment details are temporarily unavailable. Please contact Olrig Bank through your booking messages.</p>}
       {retryPayment && <p class="payment-alert" role="status">The previous transfer has not been verified. Read <a href={`/booking/manage/${token}/messages/`}>Olrig Bank’s message</a> and check with your bank before paying again. Your accepted reservation details and terms are unchanged.</p>}
+      {firstPaymentRequired && !reported && <section class="payment-today-notice" aria-labelledby="payment-today-heading">
+        <h2 id="payment-today-heading">Your first payment is due today</h2>
+        <p>We must receive your payment and its confirmation before midnight{confirmationDate ? ` on ${confirmationDate}` : ''} (UK time).</p>
+        <p>If we do not receive confirmation by then, your booking will be automatically cancelled and the dates released. {card && <>Card payments are confirmed automatically. </>}{bank && <>For a bank transfer, send the payment and use <strong>Report bank transfer sent</strong>.</>}</p>
+      </section>}
       {due && !reported && <section aria-labelledby="methods-heading"><h2 id="methods-heading">Payment details</h2>
         <p>{methodCount > 1 ? 'Choose how to pay the ' : 'The '}{stageLabel.toLowerCase()} of <strong>{money(amountPence)}</strong>{methodCount > 1 ? '.' : selectedMethod === 'bank' ? ' is payable by bank transfer.' : selectedMethod === 'card' ? ' is payable by credit or debit card.' : ' is due.'}</p>
         {methodCount === 0 && <p class="payment-unavailable" role="status">Payment is temporarily unavailable. Please contact Olrig Bank through your booking messages.</p>}
@@ -130,7 +144,7 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
               <button class="payment-primary" type="submit">Pay {money(amountPence)} by card</button></form>
               : <p class="payment-unavailable">Card payment is temporarily unavailable.</p>}
           </article> : <article class="payment-method" aria-label="Bank transfer">
-            <p>Your reservation is confirmed after Olrig Bank verifies receipt of your payment.</p>
+            <p>{firstPaymentRequired ? 'We can only confirm your booking after checking that your payment has been received. Please make the payment and confirm below before midnight (UK time).' : 'Your booking is already confirmed. Olrig Bank will check receipt of your remaining balance.'}</p>
             {offerReady && bank ? <form method="post"><input type="hidden" name="action" value="request-bank-details" />
               <input type="hidden" name="journeyRevision" value={offer.requestJourneyRevision} /><input type="hidden" name="offerId" value={offer.offerId} /><input type="hidden" name="paymentReviewKey" value={reviewKey} />
               <label class="payment-check"><input type="checkbox" name="confirmAccept" value="yes" required /><span>I have reviewed and accept the <a href="#terms-heading">booking and cancellation terms</a> and the content of the <a href="#reservation-summary-heading">reservation summary</a>.</span></label>
@@ -147,9 +161,9 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
           </article>}
         </div>}
       </section>}
-      {reported && <section class="payment-state" aria-labelledby="reported-heading"><h2 id="reported-heading">Bank transfer awaiting verification</h2><p>Olrig Bank will check for your payment. Your booking status will update after receipt is verified.</p></section>}
+      {reported && <section class="payment-state" aria-labelledby="reported-heading"><h2 id="reported-heading">Bank transfer awaiting verification</h2><p>Olrig Bank will check for your payment. Your confirmation has been received, so your dates remain held while Olrig Bank verifies receipt.</p></section>}
       {offer.bookingStatus === 'confirmed' && !balanceDue && <section class="payment-state"><h2>Reservation confirmed</h2><p>Your payment has been recorded. You can review the reservation and any remaining balance in your private booking area.</p></section>}
-      {['cancelled', 'declined', 'expired'].includes(offer.bookingStatus) && <section class="payment-state"><h2>Payment is unavailable</h2><p>This offer is no longer active. Open the reservation for the current status and available next steps.</p></section>}
+      {['cancelled', 'declined', 'expired'].includes(offer.bookingStatus) && <section class="payment-state"><h2>Payment is unavailable</h2><p>{offer.cancellationReason || "This offer is no longer active. Open the reservation for the current status and available next steps."}</p></section>}
       {(offer.terms || terms) && <section class="payment-terms" aria-labelledby="terms-heading"><h2 id="terms-heading">Booking and cancellation terms</h2>
         {offer.terms && <p>{offer.terms}</p>}
         <p>{formatCancellationTerms(cancellationTerms)}</p>
@@ -179,12 +193,21 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
         <summary>Price breakdown</summary>
         <dl class="payment-facts">{offer.lineItems.map((line) => <div><dt>{line.label}{line.detail && <small>{line.detail}</small>}</dt><dd>{money(line.amountPence)}</dd></div>)}</dl>
       </details>}
-      <section class="payment-summary-section" aria-labelledby="schedule-heading"><h3 id="schedule-heading">Payment schedule</h3>
-      <dl class="payment-facts"><div><dt>{awaitingOffer ? 'Provisional total' : 'Booking total'}</dt><dd>{offer.priceAvailable ? money(offer.totalPence) : 'Price to be agreed'}</dd></div>
-        {(due || offerReady) && <div><dt>{stageLabel}</dt><dd>{money(amountPence)}</dd></div>}
-        {remainingAmount > 0 && !balanceDue && <div><dt>Remaining balance</dt><dd>{money(remainingAmount)}</dd></div>}
-        {initialDue && offer.depositDueAt && <div><dt>Payment deadline</dt><dd>{date(offer.depositDueAt.slice(0, 10))}</dd></div>}
-        {(previewTerms?.balanceDueOn || offer.balanceDueOn) && <div><dt>Balance deadline</dt><dd>{date((previewTerms?.balanceDueOn || offer.balanceDueOn)!)}</dd></div>}</dl>
+      <section class="payment-summary-section" aria-labelledby="schedule-heading">
+        <dl class="payment-facts payment-schedule-total"><div><dt>{awaitingOffer ? 'Provisional total' : 'Booking total'}</dt><dd>{offer.priceAvailable ? money(offer.totalPence) : 'Price to be agreed'}</dd></div></dl>
+        <details class="payment-schedule" open>
+          <summary><h3 id="schedule-heading">Payment schedule</h3>{hasSchedule && <span>{remainingAmount > 0 ? '2 payments' : '1 payment'}</span>}</summary>
+          {hasSchedule ? <ol class="payment-schedule-list">
+            <li><div class="payment-schedule-row"><strong>Payment 1 <small>{remainingAmount > 0 ? 'Deposit' : 'Full payment'}</small></strong><strong>{money(initialScheduleAmount)}</strong></div>
+              <div class="payment-schedule-row"><span class:list={['payment-schedule-badge',{'is-today':firstPaymentRequired && !reported,'is-received':initialVerified}]}>{initialVerified ? 'Received' : inactive ? 'No longer due' : reported ? 'Confirmation received' : 'Due today'}</span></div>
+              {!initialVerified && !inactive && !reported && <p>Before midnight{confirmationDate ? ` on ${confirmationDate}` : ''} (UK time). Payment and confirmation required.</p>}
+              {reported && !initialVerified && <p>Awaiting Olrig Bank’s receipt check. Your dates remain held.</p>}
+            </li>
+            {remainingAmount > 0 && <li><div class="payment-schedule-row"><strong>Payment 2 <small>Remaining balance</small></strong><strong>{money(remainingAmount)}</strong></div>
+              <div class="payment-schedule-row"><span class:list={['payment-schedule-badge',{'is-received':verifiedBalance}]}>{verifiedBalance ? 'Received' : inactive ? 'No longer due' : 'Scheduled'}</span>{!verifiedBalance && (previewTerms?.balanceDueOn || offer.balanceDueOn) && <span>{date((previewTerms?.balanceDueOn || offer.balanceDueOn)!)}</span>}</div>
+            </li>}
+          </ol> : <p>The payment schedule will be available when Olrig Bank publishes your offer.</p>}
+        </details>
       </section>
       {offer.requestJourneyRevision > 0 && !journey && !awaitingOffer && <p class="payment-change-help">To request changes to your stay or contact details, <a href={`/booking/manage/${token}/messages/`}>send a booking message</a>.</p>}
       {(verifiedDeposit || verifiedBalance || verifiedFull) && <a href={`/booking/manage/${token}/reservation/`}>View reservation details</a>}
@@ -239,6 +262,25 @@ const checkoutMessage = Astro.url.searchParams.get('checkout') === 'returned' &&
   .payment-progress a { color:inherit; }
   .payment-summary-heading { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; }
   .payment-summary-heading a { margin:0; padding:.35rem .5rem; }
+  .payment-today-notice { padding:1rem; border:1px solid #c39336; border-radius:.6rem; background:#fff3d4; }
+  .payment-today-notice h2 { font-size:1.15rem; }
+  .payment-today-notice p:last-child { margin-bottom:0; }
+  .payment-schedule-total { margin-bottom:1rem; }
+  .payment-schedule-total dd { font-size:1.15rem; }
+  .payment-schedule summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; min-height:44px; }
+  .payment-schedule summary h3 { display:inline; margin:0; }
+  .payment-schedule summary::after { content:'⌃'; }
+  .payment-schedule:not([open]) summary::after { content:'⌄'; }
+  .payment-schedule summary > span { margin-left:auto; color:#59665d; font-size:.875rem; }
+  .payment-schedule-list { list-style:none; margin:.8rem 0 0; padding:0; }
+  .payment-schedule-list li + li { border-top:1px solid #d9dfd5; margin-top:1rem; padding-top:1rem; }
+  .payment-schedule-row { display:flex; justify-content:space-between; gap:.75rem; align-items:baseline; margin:.5rem 0; }
+  .payment-schedule-row strong small { display:block; font-size:.85rem; color:#59665d; font-weight:400; }
+  .payment-schedule-row > strong:last-child { white-space:nowrap; }
+  .payment-schedule-list p { font-size:.875rem; color:#49584f; }
+  .payment-schedule-badge { display:inline-block; padding:.2rem .45rem; border-radius:.25rem; background:#e9ede9; color:#34443a; font-size:.85rem; }
+  .payment-schedule-badge.is-today { background:#fff0bf; color:#644600; font-weight:700; }
+  .payment-schedule-badge.is-received { background:#dceede; color:#214c2b; }
   .payment-summary-section h3 { font-size:1rem; margin:0 0 .8rem; }
   .payment-summary-section p { margin:.3rem 0; }
   .payment-stay-facts div { display:block; border:0; }

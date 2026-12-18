@@ -78,16 +78,14 @@ test.describe('bespoke blocked-date negotiation', () => {
   test.afterEach(async () => { await cleanRegressionData();if(previousPublishedPricingPlanIds.length)await withDatabase(client=>client.query(`UPDATE pricing_plans SET status='published' WHERE id=ANY($1::bigint[])`,[previousPublishedPricingPlanIds]));previousPublishedPricingPlanIds=[]; });
 
   test('restores blocked dates after a negotiated bespoke offer is cancelled', async ({ browser, page }) => {
-    await page.goto(`/book/?propertyId=bespoke-arrangement&arrival=${ARRIVAL}&departure=${DEPARTURE}&adults=4&children=0&infants=0&pets=0`);
-    await expect(page.getByRole('list', { name: 'Booking request progress' }).locator('[aria-current="step"]')).toContainText('Check your stay');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-    await expect(page.locator('[data-compact-booking-status]')).toContainText('Your dates are not reserved');
-    await page.getByRole('button', { name: 'Start a bespoke request', exact: true }).click();
-    await page.getByLabel('Booker name').fill('Playwright Bespoke Regression');
-    await page.getByLabel('Booker email').fill(EMAIL);
-    await page.getByRole('button', { name: 'Continue to review' }).click();
-    await page.getByRole('button', { name: 'Request booking' }).click();
-    await expect(page).toHaveURL(/\/booking\/manage\/[A-Za-z0-9_-]+\/payment\/$/);
+    // Existing unpriced enquiries remain administrable. New public unpriced
+    // requests now use the enquiry route, so seed this legacy lifecycle directly.
+    const referenceId = await withDatabase(async client => {
+      const account = (await client.query("SELECT account_id FROM booker_identities WHERE identifier=$1", [EMAIL])).rows[0].account_id;
+      return (await client.query(`INSERT INTO provisional_bookings(property_id,arrival,departure,guests,adults,guest_name,guest_email,booker_account_id)
+        VALUES('bespoke-arrangement',$1,$2,4,4,'Playwright Bespoke Regression',$3,$4) RETURNING public_id`, [ARRIVAL,DEPARTURE,EMAIL,account])).rows[0].public_id;
+    });
+    await page.goto(`/booking/manage/${referenceId}/payment/`);
     const bookerUrl = page.url();
     await expect(page.locator('.booker-brand')).toHaveAccessibleName('Olrig Bank Kendal — Your booking home');
     await expect(page.getByRole('navigation', { name: 'Booking progress' })).toBeVisible();

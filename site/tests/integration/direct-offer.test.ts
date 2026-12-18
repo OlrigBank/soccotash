@@ -70,13 +70,18 @@ test('direct offers are atomic, preserve review exceptions and retain the existi
       await assert.rejects(repository.createProvisionalBooking(input), /DATES_UNAVAILABLE/);
       await db!.query('DELETE FROM provisional_bookings WHERE public_id=$1', [booking.reference]);
     });
-    await t.test('review exceptions remain pending without an offer', async () => {
-      for (const change of [{ promoCode: 'TEST' }, { propertyId: 'whole-property' }, { propertyId: 'bespoke-arrangement' }, { pricingQuote: null }, { occupancyAssessment: { ...occupancyAssessment, result: { ...occupancyAssessment.result, outcome: 'host_decision_required' as const } } }]) {
-        const booking = await repository.createProvisionalBooking({ ...input, ...change });
-        assert.equal((await repository.getProvisionalBookingRequest(booking.reference))?.status, 'pending');
-        assert.equal((await repository.getBookingOffers(booking.reference)).length, 0);
-        await db!.query('DELETE FROM provisional_bookings WHERE public_id=$1', [booking.reference]);
-      }
+    await t.test('only explicit review remains pending; promo codes retain automatic offers', async () => {
+      const promo = await repository.createProvisionalBooking({...input,promoCode:'TEST'});
+      assert.equal((await repository.getProvisionalBookingRequest(promo.reference))?.status,'offered');
+      await db!.query('DELETE FROM provisional_bookings WHERE public_id=$1',[promo.reference]);
+      await db!.query('UPDATE pricing_plans SET requires_review=TRUE WHERE id=$1',[pricingQuote.plan.id]);
+      const reviewQuote = {...pricingQuote,plan:{...pricingQuote.plan,requiresReview:true}};
+      const booking=await repository.createProvisionalBooking({...input,pricingQuote:reviewQuote});
+      assert.equal((await repository.getProvisionalBookingRequest(booking.reference))?.status,'pending');
+      assert.equal((await repository.getBookingOffers(booking.reference)).length,0);
+      await db!.query('DELETE FROM provisional_bookings WHERE public_id=$1',[booking.reference]);
+      await db!.query('UPDATE pricing_plans SET requires_review=FALSE WHERE id=$1',[pricingQuote.plan.id]);
+      await assert.rejects(repository.createProvisionalBooking({...input,pricingQuote:null}),/published price is unavailable/);
     });
     await t.test('direct offers can be accepted, declined or expired through the existing lifecycle', async () => {
       const accountId = (await db!.query('INSERT INTO booker_accounts DEFAULT VALUES RETURNING id')).rows[0].id;

@@ -4,14 +4,28 @@ The E18 implementation milestones are accepted. See the
 [final regression and merge hand-off](features/e18-f08-merge-readiness.md) for
 current evidence and deployment prerequisites. Nothing has been merged or deployed.
 
-Standard priced Cottage and Main House requests continue from verified Your
-details to `/payment/`, creating the booking reference at that point. Saved
-summary edits reuse that reference and recheck prices and availability. Bespoke
-and promotion-code requests retain review and submission, then show a review
-state until an administrator publishes an offer. On Make a payment, the Booker
-accepts the booking and cancellation terms and reservation summary when starting
-card checkout or requesting bank details. The accepted pricing plan determines the deposit or full
-amount due now and the balance deadline.
+Available stays with a usable published price and a suitable party continue from
+verified Your details to `/payment/`, unless their published pricing plan explicitly
+requires review. This includes Olrig Bank Max when both the Main House and Cottage
+are free. Promo codes are recorded without applying a discount or forcing review.
+Saved summary edits reuse the booking reference and recheck prices and availability.
+Unpriced stays offer a contact/enquiry route; unsuitable parties are offered other
+stays. Neither can proceed to payment or become an automatic review request.
+See [plan-controlled booking](features/plan-controlled-booking.md).
+
+On Make a payment, the Booker accepts the booking and cancellation terms and
+reservation summary when starting card checkout or requesting bank details.
+The accepted pricing plan determines the deposit or full amount due now and the
+balance deadline.
+
+The first payment and its confirmation are due before midnight UK time on the
+day the offer is published. The payment schedule highlights **Due today** and the
+page explains that missing confirmation automatically cancels the booking and
+releases its dates. A bank report received in time retains the hold while receipt
+is checked; card confirmation is automatic. This first-payment rule applies to
+both deposits and full payments, and leaves confirmed bookings' balance schedule
+unchanged. See [first payment due today](features/initial-payment-confirmation-deadline.md)
+for enforcement, existing-offer migration treatment and verification.
 
 Either payment action ends saved editing. Requesting bank details does not
 confirm payment or the reservation; see the
