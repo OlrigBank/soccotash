@@ -64,3 +64,6 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Build production Docker image from site context
+        run: docker build --tag soccotash-production-check .
