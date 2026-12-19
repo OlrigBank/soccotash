@@ -185,6 +185,9 @@ if (bespokeBooking && requestedNights > 0) {
     </nav>
   </section>
 
+  <div class="stay-colour-key" aria-label="Stay colours">
+    {properties.map(property => <span class="stay-marker" data-stay-colour={property.id}>{property.name}</span>)}
+  </div>
   <div class="admin-calendar-legend" aria-label="Calendar legend">
     <span><i class="admin-calendar-key is-direct"></i>Confirmed direct booking</span>
     <span><i class="admin-calendar-key is-provisional"></i>Provisional request or offer</span>
@@ -229,12 +232,12 @@ if (bespokeBooking && requestedNights > 0) {
                   const className = `admin-calendar-event is-${entry.source}`;
                   const label = entryLabel(entry);
                   if (entry.source === 'direct' && entry.bookingReference && entry.bookingStatus === 'confirmed') {
-                    return <a class={className} href={`/admin/bookings/${entry.bookingReference}/customer-view/`} title={`${label}. View the Booker booking page.`}>{label}</a>;
+                    return <a class={className} data-stay-colour={entry.propertyId} href={`/admin/bookings/${entry.bookingReference}/customer-view/`} title={`${label}. View the Booker booking page.`}>{label}</a>;
                   }
                   if ((entry.source === 'direct' || entry.source === 'provisional') && entry.bookingReference) {
-                    return <a class={className} href={`/admin/bookings/${entry.bookingReference}/`} title={`${label}. Review the booking record.`}>{label}</a>;
+                    return <a class={className} data-stay-colour={entry.propertyId} href={`/admin/bookings/${entry.bookingReference}/`} title={`${label}. Review the booking record.`}>{label}</a>;
                   }
-                  return <span class={className} title={label}>{label}</span>;
+                  return <span class={className} data-stay-colour={entry.propertyId} title={label}>{label}</span>;
                 })}
               </div>
               {selectableArrival && <button type="button" class="admin-calendar-select-stay" data-select-bespoke-arrival={value}>Select {requestedNights}-night stay</button>}
@@ -301,3 +304,8 @@ if (bespokeBooking && requestedNights > 0) {
     button.addEventListener('click', () => selectBespokeArrival(button.dataset.selectBespokeArrival || ''));
   });
 </script>
+
+<style>
+  /* Keep the calendar explanation and status key readable on the admin background. */
+  .admin-page-header p, .admin-calendar-legend { color: #536159; }
+</style>

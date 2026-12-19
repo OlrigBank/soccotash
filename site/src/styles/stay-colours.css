@@ -1,0 +1,10 @@
+/* Stay identity colours: keep availability and booking status independently labelled. */
+[data-stay-colour="main-house"] { --stay-colour: #246548; --stay-tint: #e8f3ec; }
+[data-stay-colour="whole-property"] { --stay-colour: #75438b; --stay-tint: #f3eaf7; }
+[data-stay-colour="cottage"] { --stay-colour: #22678b; --stay-tint: #e7f2f8; }
+[data-stay-colour="bespoke-arrangement"] { --stay-colour: #895b18; --stay-tint: #fbf0db; }
+.stay-identity[data-stay-colour], .public-content-page .stay-identity[data-stay-colour] { border-inline-start: 5px solid var(--stay-colour, #66736b); padding-inline-start: 1rem; }
+.stay-marker::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-inline-end: .5em; border-radius: 50%; background: var(--stay-colour, #66736b); flex-shrink: 0; }
+.stay-calendar-identity { margin-block: .5rem; font-weight: 700; }
+.admin-calendar-event[data-stay-colour] { border-inline-start: 5px solid var(--stay-colour, #66736b); }
+.stay-colour-key { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-block: 1rem; }

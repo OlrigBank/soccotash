@@ -50,6 +50,7 @@ if (propertyId && !fixedProperty) {
 <section
   class:list={['compact-booking-panel', mobileDock && 'compact-booking-panel--mobile-dock', mobileDialogs && 'compact-booking-panel--mobile-dialogs']}
   data-compact-booking-panel
+  data-stay-colour={fixedProperty?.id}
   data-initial-selection={initialSelection ? JSON.stringify(initialSelection) : undefined}
   data-booking-reference={bookingReference}
   data-initial-step={initialStep}
@@ -82,8 +83,8 @@ if (propertyId && !fixedProperty) {
     ) : (
       <label class="compact-booking-field compact-booking-field--property" for={`${idPrefix}-property`}>
         <span>Stay arrangement</span>
-        <select id={`${idPrefix}-property`} name="propertyId" required>
-          <option value="">Choose a stay arrangement</option>
+        <select id={`${idPrefix}-property`} name="propertyId">
+          <option value="">Any stay</option>
           {properties.map((property) => (
             <option value={property.id} data-minimum-nights={property.minimumNights}>{property.name}</option>
           ))}
@@ -111,31 +112,38 @@ if (propertyId && !fixedProperty) {
         </label>
       </>
     )}
-    <fieldset
+    <div
+      role="group"
       id={`${idPrefix}-calendar`}
       class="compact-date-calendar"
       data-compact-date-calendar
       data-compact-mobile-dialog={mobileDialogs ? 'true' : undefined}
-      aria-labelledby={mobileDialogs ? `${idPrefix}-calendar-title` : undefined}
+      aria-labelledby={`${idPrefix}-calendar-title`}
     >
-      <legend id={`${idPrefix}-calendar-title`}>Choose arrival and departure</legend>
+      <span class="compact-calendar-sr-only" id={`${idPrefix}-calendar-title`}>Choose arrival and departure</span>
       {mobileDialogs ? (
         <div class="compact-sheet__header">
           <strong aria-hidden="true">Choose arrival and departure</strong>
           <button class="compact-sheet__close" type="button" data-compact-sheet-close="date" aria-label="Close date selection">×</button>
         </div>
       ) : null}
+      <p class="compact-date-calendar__selection" data-compact-date-summary role="status" aria-live="polite">Choose your arrival and departure dates.</p>
+      <ul class="compact-calendar-stays" data-compact-calendar-stays aria-label="Stays for selected dates">
+        {fixedProperty ? <li data-stay-colour={fixedProperty.id}><span class="stay-marker" data-compact-calendar-stay>{fixedProperty.name}</span></li> : null}
+      </ul>
       <div class="compact-date-calendar__toolbar">
         <button type="button" data-compact-calendar-previous aria-label="Show previous month">←</button>
         <strong data-compact-calendar-heading>Availability calendar</strong>
         <button type="button" data-compact-calendar-next aria-label="Show next month">→</button>
       </div>
       <p data-compact-calendar-message role="status" aria-live="polite">Choose your arrival date, then your departure date.</p>
+      <p id={`${idPrefix}-minimum-stay`} class="compact-date-calendar__minimum compact-calendar-sr-only" data-compact-calendar-minimum role="status" aria-live="polite" hidden></p>
+      <div id={`${idPrefix}-minimum-tooltip`} class="compact-date-calendar__tooltip" data-compact-minimum-tooltip role="tooltip" popover="manual" hidden></div>
       <p data-compact-calendar-availability role="status" aria-live="polite"></p>
       <button type="button" data-compact-calendar-retry hidden>Retry availability</button>
       <div class="compact-date-calendar__months" data-compact-calendar-months></div>
       <p class="compact-date-calendar__legend" data-compact-calendar-legend hidden>Available · ▨ Unavailable · Outlined dates: selected arrival and departure</p>
-    </fieldset>
+    </div>
     </div>
     {quickCheck ? (
       <details class="compact-guests" data-compact-guests>
@@ -188,10 +196,11 @@ if (propertyId && !fixedProperty) {
         <div class="compact-booking-field compact-booking-quick-result compact-booking-stay" data-compact-quick-stay>
           <input type="hidden" name="propertyId" value={fixedProperty?.id || ''} />
           <details data-compact-stay-menu>
-            <summary><span>Stay</span><strong data-compact-stay-name>{fixedProperty?.name || 'Find a suitable stay'}</strong></summary>
+            <summary><span>Stay</span><strong class="stay-marker" data-compact-stay-name>{fixedProperty?.name || 'Any stay'}</strong></summary>
             <ul class="compact-stay-options" aria-label="Choose a stay">
+              <li><button type="button" data-compact-stay-link="">Any stay</button></li>
               {properties.map((stay) => (
-                <li><button type="button" data-compact-stay-link={stay.id}>
+                <li><button type="button" class="stay-marker" data-stay-colour={stay.id} data-compact-stay-link={stay.id}>
                   {stay.name}
                 </button></li>
               ))}
@@ -244,8 +253,9 @@ if (propertyId && !fixedProperty) {
 </section>
 
 <script>
-  import { nightIsBlocked, rangeIsBlocked } from '../lib/booking/booking-panel';
-  import type { PanelQuote as QuoteResponse, BookingPanelElement, AvailabilityBlock } from '../lib/booking/booking-panel';
+  import { standardStays } from '../lib/stay-presentation';
+  import { nightIsBlocked, rangeIsBlocked, isStayOptionsResponse } from '../lib/booking/booking-panel';
+  import type { PanelQuote as QuoteResponse, BookingPanelElement, AvailabilityBlock, StayOptionsResponse } from '../lib/booking/booking-panel';
 
   const money = (pence: number, currency = 'GBP') => new Intl.NumberFormat('en-GB', {
     style: 'currency', currency,
@@ -266,9 +276,13 @@ if (propertyId && !fixedProperty) {
     const calendar = panel.querySelector<HTMLElement>('[data-compact-date-calendar]');
     const calendarHeading = panel.querySelector<HTMLElement>('[data-compact-calendar-heading]');
     const calendarMessage = panel.querySelector<HTMLElement>('[data-compact-calendar-message]');
+    const calendarStays = panel.querySelector<HTMLElement>('[data-compact-calendar-stays]')!;
+    const dateSummary = panel.querySelector<HTMLElement>('[data-compact-date-summary]')!;
     const calendarDays = panel.querySelector<HTMLElement>('[data-compact-calendar-months]');
     const calendarAvailability = panel.querySelector<HTMLElement>('[data-compact-calendar-availability]')!;
     const calendarRetry = panel.querySelector<HTMLButtonElement>('[data-compact-calendar-retry]')!;
+    const minimumGuidance = panel.querySelector<HTMLElement>('[data-compact-calendar-minimum]')!;
+    const minimumTooltip = panel.querySelector<HTMLElement>('[data-compact-minimum-tooltip]')!;
     const calendarLegend = panel.querySelector<HTMLElement>('[data-compact-calendar-legend]')!;
     const requestPage = panel.dataset.requestPage === 'true';
     let checkedQuote: QuoteResponse | null = null;
@@ -279,7 +293,6 @@ if (propertyId && !fixedProperty) {
 
     const calendarPrevious = panel.querySelector<HTMLButtonElement>('[data-compact-calendar-previous]');
     const calendarNext = panel.querySelector<HTMLButtonElement>('[data-compact-calendar-next]');
-    const recommendation = panel.querySelector<HTMLElement>('[data-compact-booking-recommendation]');
     const stayMenu = panel.querySelector<HTMLDetailsElement>('[data-compact-stay-menu]');
     const stayName = panel.querySelector<HTMLElement>('[data-compact-stay-name]');
     const quickTotal = panel.querySelector<HTMLElement>('[data-compact-quick-total]');
@@ -332,6 +345,7 @@ if (propertyId && !fixedProperty) {
     panel.classList.add('compact-booking-panel--calendar-ready');
 
     const setCalendarOpen = (open: boolean) => {
+      if (!open) hideMinimumTooltip();
       panel.classList.toggle('compact-booking-panel--calendar-open', open);
       dateTrigger?.setAttribute('aria-expanded', String(open));
     };
@@ -351,6 +365,11 @@ if (propertyId && !fixedProperty) {
     const firstMonth = monthStart(today());
     let calendarMonth = firstMonth;
     let calendarBlocks: AvailabilityBlock[] = [];
+    let anyOptions: StayOptionsResponse | null = null;
+    let anyRequest: AbortController | null = null;
+    let focusMatches = false;
+    const isAnyStay = () => !property.value;
+    let calendarMinimums: Record<string, number | null> | null = null;
     let calendarRevision = 0;
     let calendarLoading = false;
     let calendarFailed = false;
@@ -358,30 +377,69 @@ if (propertyId && !fixedProperty) {
     let availabilityFrom = '';
     let availabilityTo = '';
     const hasCalendarStay = () => Boolean(property.value);
-    const calendarReady = () => !hasCalendarStay() || (!calendarLoading && !calendarFailed && calendarProperty === property.value);
-    const canDepart = (value: string) => Boolean(arrival.value && !departure.value
+    const calendarReady = () => !calendarLoading && !calendarFailed && calendarProperty === property.value && (!isAnyStay() || Boolean(anyOptions));
+    const canDepart = (value: string) => isAnyStay() ? Boolean(arrival.value && !departure.value && anyOptions?.departureDates.includes(value)) : Boolean(arrival.value && !departure.value
       && value >= addDays(arrival.value, minimumNights())
       && !rangeIsBlocked(calendarBlocks, arrival.value, value));
     const loadCalendar = async () => {
       const revision = ++calendarRevision;
+      anyRequest?.abort();
+      anyOptions = null;
       calendarBlocks = [];
+      calendarMinimums = null;
       calendarProperty = property.value;
       calendarFailed = false;
       calendarRetry.hidden = true;
       calendarLegend.hidden = !hasCalendarStay();
-      if (!hasCalendarStay()) {
-        calendarLoading = false;
-        calendarAvailability.textContent = 'Choose a stay to see its unavailable dates.';
-        renderCalendar();
-        return;
-      }
       const visibleFrom = dateIso(calendarMonth);
       const visibleTo = dateIso(addMonths(calendarMonth, 2));
       availabilityFrom = arrival.value && arrival.value < visibleFrom ? arrival.value : visibleFrom;
       availabilityTo = departure.value && departure.value > visibleTo ? departure.value : visibleTo;
       calendarLoading = true;
-      calendarAvailability.textContent = 'Loading current availability…';
+      calendarAvailability.textContent = isAnyStay() ? 'Checking stays for your party…' : 'Loading current availability…';
       renderCalendar();
+      if (isAnyStay()) {
+        anyRequest = new AbortController();
+        let failureMessage = 'Stay options could not be checked. Please retry.';
+        try {
+          const counts = Object.fromEntries(guestInputs().map(input => [input.name, Number(input.value)]));
+          const response = await fetch('/api/stay-options/', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, signal: anyRequest.signal,
+            body: JSON.stringify({ ...counts, from: visibleFrom, to: visibleTo, arrival: arrival.value, departure: departure.value, bookingReference: panel.dataset.bookingReference }),
+          });
+          const body = await response.json();
+          if (revision !== calendarRevision) return;
+          if (!response.ok && typeof body?.error === 'string') failureMessage = body.error;
+          if (!response.ok || !isStayOptionsResponse(body)) throw new Error(failureMessage);
+          anyOptions = body as StayOptionsResponse;
+          const unknown = anyOptions.stays.some(stay => stay.status === 'unknown');
+          const matches = anyOptions.stays.filter(stay => stay.status === 'matching').length;
+          calendarRetry.hidden = !unknown;
+          calendarAvailability.textContent = unknown ? 'Some stays could not be checked. Retry to check all stays.'
+            : arrival.value && departure.value ? matches ? `${matches} matching ${matches === 1 ? 'stay' : 'stays'}. Choose a stay above to continue.`
+              : 'No matching stays for these dates and party. Change your dates or party, or explore a bespoke stay.'
+              : anyOptions.arrivalDates.length || anyOptions.departureDates.length ? 'Dates are available when one stay can accommodate your whole visit and party.'
+                : 'No matching stays in this period for your party. Change your dates or party, or explore a bespoke stay.';
+          const warning = anyOptions.stays.find(stay => stay.refreshWarning)?.refreshWarning;
+          if (warning) calendarAvailability.textContent += ` ${warning}`;
+        } catch {
+          if (revision !== calendarRevision) return;
+          calendarFailed = true;
+          calendarRetry.hidden = false;
+          calendarAvailability.textContent = failureMessage;
+        } finally {
+          if (revision === calendarRevision) {
+            calendarLoading = false;
+            renderCalendar();
+            if (focusMatches && panel.classList.contains('compact-booking-panel--calendar-open') && anyOptions?.stays.some(stay => stay.status === 'matching')) {
+              calendar.scrollTop = 0;
+              calendarStays.querySelector<HTMLButtonElement>('[data-choose-calendar-stay]')?.focus({ preventScroll: true });
+            }
+            focusMatches = false;
+          }
+        }
+        return;
+      }
       try {
         const params = new URLSearchParams({ property: property.value, from: availabilityFrom, to: availabilityTo });
         if (panel.dataset.bookingReference) params.set('bookingReference', panel.dataset.bookingReference);
@@ -392,6 +450,14 @@ if (propertyId && !fixedProperty) {
           !block || !/^\d{4}-\d{2}-\d{2}$/.test(block.startsOn) || !/^\d{4}-\d{2}-\d{2}$/.test(block.endsOn))) {
           throw new Error('Availability could not be loaded.');
         }
+        if (body.minimumNightsByArrival !== undefined && (!body.minimumNightsByArrival
+          || typeof body.minimumNightsByArrival !== 'object' || Array.isArray(body.minimumNightsByArrival)
+          || Object.entries(body.minimumNightsByArrival).some(([date, minimum]) => !/^\d{4}-\d{2}-\d{2}$/.test(date)
+            || (minimum !== null && (!Number.isInteger(minimum) || Number(minimum) < 1 || Number(minimum) > 365))))) {
+          throw new Error('Minimum-stay rules could not be loaded.');
+        }
+        calendarMinimums = body.minimumNightsByArrival ?? null;
+        if (arrival.value) departure.min = addDays(arrival.value, minimumNights());
         calendarBlocks = body.blocks.map((block: AvailabilityBlock) => ({ startsOn: block.startsOn, endsOn: block.endsOn }));
         calendarAvailability.textContent = body.refreshWarning
           ? `Stored availability is shown. ${body.refreshWarning}`
@@ -448,7 +514,7 @@ if (propertyId && !fixedProperty) {
       delete panel.dataset.openSheet;
       if (sheetBackdrop) sheetBackdrop.hidden = true;
       if (closingSheet === 'date') {
-        if (!commit) {
+        if (!commit && !isAnyStay()) {
           const changed = arrival.value !== dateSnapshot.arrival || departure.value !== dateSnapshot.departure;
           arrival.value = dateSnapshot.arrival;
           departure.value = dateSnapshot.departure;
@@ -488,11 +554,66 @@ if (propertyId && !fixedProperty) {
       queueMicrotask(() => panel.querySelector<HTMLButtonElement>(`[data-compact-sheet-close="${sheet}"]`)?.focus({ preventScroll: true }));
     };
 
-    const minimumNights = () => configured.find((stay) => stay.id === property.value)?.minimumNights || Number(
+    const configuredMinimumNights = () => configured.find((stay) => stay.id === property.value)?.minimumNights || Number(
       property instanceof HTMLSelectElement
         ? property.selectedOptions[0]?.dataset.minimumNights
         : property.dataset.minimumNights,
     ) || 1;
+    const minimumNights = () => calendarProperty === property.value && calendarMinimums && arrival.value in calendarMinimums
+      ? calendarMinimums[arrival.value] ?? 366 : configuredMinimumNights();
+    const minimumStayLabel = () => isAnyStay() ? 'Minimum stay not met' : `${minimumNights()} ${minimumNights() === 1 ? 'night' : 'nights'} minimum`;
+    const minimumDepartureLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const tooShortDeparture = (value: string) => Boolean(hasCalendarStay() && arrival.value && !departure.value
+      && value > arrival.value && value < addDays(arrival.value, minimumNights()));
+    let tooltipAnchor: HTMLButtonElement | null = null;
+    let tooltipDismissal: ReturnType<typeof setTimeout> | undefined;
+    function hideMinimumTooltip() {
+      clearTimeout(tooltipDismissal);
+      minimumTooltip.hidePopover();
+      minimumTooltip.hidden = true;
+      tooltipAnchor = null;
+    }
+    const showMinimumTooltip = (button: HTMLButtonElement) => {
+      clearTimeout(tooltipDismissal);
+      tooltipAnchor = button;
+      minimumTooltip.textContent = minimumStayLabel();
+      minimumTooltip.hidden = false;
+      // Keep the calendar’s scroll position stable when its popover opens.
+      // Preserve the date the guest is reading before measuring the overlay.
+      const calendarScroll = calendar.scrollTop;
+      minimumTooltip.showPopover();
+      calendar.scrollTop = calendarScroll;
+      minimumTooltip.style.left = '0px';
+      minimumTooltip.style.top = '0px';
+      const target = button.getBoundingClientRect();
+      const container = calendar.getBoundingClientRect();
+      const bounds = minimumTooltip.getBoundingClientRect();
+      // A manual popover floats above the scrolling calendar without changing
+      // its scroll anchoring, and stays within the calendar and viewport edges.
+      const left = Math.max(Math.max(container.left, 0) + 8, Math.min(target.left + target.width / 2 - bounds.width / 2,
+        Math.min(container.right, innerWidth) - bounds.width - 8));
+      const above = target.top - bounds.height - 4;
+      const top = above >= Math.max(container.top, 0) + 4 ? above : target.bottom + 4;
+      minimumTooltip.style.left = `${left}px`;
+      minimumTooltip.style.top = `${top}px`;
+    };
+    const deferMinimumTooltipDismissal = () => {
+      clearTimeout(tooltipDismissal);
+      tooltipDismissal = setTimeout(() => {
+        if (!minimumTooltip.matches(':hover') && !tooltipAnchor?.matches(':hover') && document.activeElement !== tooltipAnchor) hideMinimumTooltip();
+      }, 120);
+    };
+    minimumTooltip.addEventListener('pointerenter', () => clearTimeout(tooltipDismissal));
+    minimumTooltip.addEventListener('pointerleave', deferMinimumTooltipDismissal);
+    calendar.addEventListener('scroll', () => {
+      if (!tooltipAnchor || minimumTooltip.hidden) return;
+      const target = tooltipAnchor.getBoundingClientRect();
+      const container = calendar.getBoundingClientRect();
+      if (target.top < Math.max(container.top, 0) || target.bottom > Math.min(container.bottom, innerHeight)) hideMinimumTooltip();
+      else showMinimumTooltip(tooltipAnchor);
+    });
+    window.addEventListener('scroll', hideMinimumTooltip);
+    window.addEventListener('resize', hideMinimumTooltip);
     const openCalendar = () => {
       if (stayMenu) stayMenu.open = false;
       if (guests?.open) guests.open = false;
@@ -500,17 +621,88 @@ if (propertyId && !fixedProperty) {
       const selectedDate = arrival.value || today();
       calendarMonth = monthStart(selectedDate);
       if (calendarMonth < firstMonth) calendarMonth = firstMonth;
-      calendarMessage.textContent = arrival.value && departure.value
-        ? `${dayLabel.format(parseDate(arrival.value))} to ${dayLabel.format(parseDate(departure.value))} selected. Choose a new arrival date to change the stay.`
-        : arrival.value
-          ? `Arrival: ${dayLabel.format(parseDate(arrival.value))}. Now choose your departure date.`
-          : 'Choose your arrival date, then your departure date.';
+      calendarMessage.textContent = arrival.value && departure.value ? isAnyStay() ? 'Choose a matching stay, or choose a new arrival date.' : 'Choose a new arrival date to change the stay.'
+        : arrival.value ? 'Now choose your departure date.' : 'Choose your arrival date, then your departure date.';
       setCalendarOpen(true);
+      if (!mobileSheetMode) (dateTrigger || arrival).focus({ preventScroll: true });
       void loadCalendar();
+    };
+    const dateText = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const rowMinimum = (minimums: Record<string, number | null> | null, loading: boolean) => {
+      if (loading) return '(checking minimum…)';
+      if (!minimums || !Object.keys(minimums).length) return '(minimum not checked)';
+      const values = [...new Set(Object.values(minimums))];
+      const minimum = arrival.value ? minimums[arrival.value] : values.length === 1 ? values[0] : undefined;
+      return minimum === null ? '(no permitted stay length)' : typeof minimum === 'number'
+        ? `(${minimum} ${minimum === 1 ? 'night' : 'nights'} minimum)` : '(minimum varies by arrival)';
+    };
+    const renderStayRows = () => {
+      const selectedNights = arrival.value && departure.value ? Math.round((parseDate(departure.value).getTime() - parseDate(arrival.value).getTime()) / 86400000) : 0;
+      dateSummary.textContent = arrival.value && departure.value
+        ? `${dateText.format(parseDate(arrival.value))} – ${dateText.format(parseDate(departure.value))} · ${selectedNights} ${selectedNights === 1 ? 'night' : 'nights'}`
+        : arrival.value ? `Arrival: ${dateText.format(parseDate(arrival.value))} · choose departure` : 'Choose your arrival and departure dates.';
+      calendarStays.replaceChildren();
+      const stays = isAnyStay() ? standardStays.filter(stay => configured.some(item => item.id === stay.id))
+        : configured.filter(stay => stay.id === property.value);
+      for (const stay of stays) {
+        const option = anyOptions?.stays.find(item => item.propertyId === stay.id);
+        const minimums = isAnyStay() ? option?.minimumNightsByArrival ?? null
+          : calendarMinimums ?? (calendarReady() ? { [arrival.value || today()]: configuredMinimumNights() } : null);
+        const item = document.createElement('li');
+        item.dataset.stayColour = stay.id;
+        item.dataset.calendarStayRow = stay.id;
+        const canChoose = isAnyStay() && !calendarLoading && Boolean(arrival.value && departure.value) && option?.status === 'matching';
+        const content = document.createElement(canChoose ? 'button' : 'div');
+        content.className = 'compact-calendar-stay';
+        if (content instanceof HTMLButtonElement) {
+          content.type = 'button'; content.dataset.chooseCalendarStay = stay.id;
+          content.addEventListener('click', () => {
+            if (option?.status !== 'matching' || !option.quote || calendarLoading) return;
+            property.value = stay.id;
+            guestsEdited = true;
+            if (mobileSheetMode) closeMobileSheet(true); else setCalendarOpen(false);
+            property.dispatchEvent(new Event('change', { bubbles: true }));
+            (dateTrigger || departure).focus({ preventScroll: true });
+          });
+        }
+        const title = document.createElement('span'); title.className = 'compact-calendar-stay__title';
+        const name = document.createElement('span'); name.className = 'stay-marker'; name.textContent = stay.name;
+        if (!isAnyStay()) name.dataset.compactCalendarStay = '';
+        const minimum = document.createElement('span'); minimum.textContent = rowMinimum(minimums, calendarLoading);
+        title.append(name, ' ', minimum); content.append(title);
+        const detail = document.createElement('span'); detail.className = 'compact-calendar-stay__detail';
+        if (isAnyStay() && arrival.value && departure.value && option?.status === 'matching' && !calendarLoading) {
+          detail.textContent = `${money(Number(option.quote?.guestTotalPence || 0), option.quote?.currency)} total${option.quote?.bookingOutcome === 'review' ? ' · Review required' : ''} · Choose stay`;
+        } else if (isAnyStay() && option && ['unknown', 'unavailable', 'unsuitable', 'price_unavailable'].includes(option.status)) detail.textContent = option.reason;
+        else if (arrival.value && !departure.value && typeof minimums?.[arrival.value] === 'number') {
+          const earliest = isAnyStay() && option?.earliestDeparture ? option.earliestDeparture : addDays(arrival.value, minimums[arrival.value]!);
+          detail.textContent = `Earliest permitted departure ${dateText.format(parseDate(earliest))}`;
+        }
+        else if (calendarLoading) detail.textContent = 'Checking…';
+        if (detail.textContent) content.append(detail);
+        item.append(content); calendarStays.append(item);
+      }
+      if (isAnyStay() && !calendarLoading && anyOptions && ((arrival.value && departure.value && !anyOptions.stays.some(stay => stay.status === 'matching')) || (!anyOptions.arrivalDates.length && !anyOptions.departureDates.length))) {
+        const item = document.createElement('li');
+        const link = document.createElement('a'); link.href = `/listings/bespoke/?${new URLSearchParams(new FormData(form) as unknown as Record<string, string>)}`;
+        link.textContent = 'Explore a bespoke stay'; item.append(link); calendarStays.append(item);
+      }
     };
     const renderCalendar = () => {
       const focusedDate = document.activeElement instanceof HTMLElement && calendarDays.contains(document.activeElement)
         ? document.activeElement.dataset.date : undefined;
+      hideMinimumTooltip();
+      renderStayRows();
+      minimumGuidance.hidden = !hasCalendarStay() && !anyOptions?.tooShortDepartureDates.length;
+      const visibleMinimums = [...new Set(Object.values(calendarMinimums ?? {}))];
+      const guidance = !hasCalendarStay() ? anyOptions?.stays.map(stay => `${stay.name}: ${rowMinimum(stay.minimumNightsByArrival, false)}`).join('. ') || '' : calendarLoading ? 'Loading minimum-stay rules…'
+        : calendarFailed ? 'Minimum stay will be confirmed when availability is checked.'
+        : arrival.value && calendarMinimums?.[arrival.value] === null ? 'No stay of up to 365 nights meets the minimum-stay rules for this arrival.'
+        : !arrival.value && visibleMinimums.length > 1 ? 'Minimum stay depends on your arrival date. Choose arrival to see the earliest permitted departure.'
+        : `${!arrival.value && typeof visibleMinimums[0] === 'number'
+          ? `${visibleMinimums[0]} ${visibleMinimums[0] === 1 ? 'night' : 'nights'} minimum` : minimumStayLabel()}${arrival.value && !departure.value
+          ? ` · earliest permitted departure ${minimumDepartureLabel.format(parseDate(addDays(arrival.value, minimumNights())))}` : ''}.`;
+      if (minimumGuidance.textContent !== guidance) minimumGuidance.textContent = guidance;
       calendarHeading.textContent = 'Availability calendar';
       calendarDays.replaceChildren();
       calendarDays.setAttribute('aria-busy', String(calendarLoading));
@@ -543,21 +735,41 @@ if (propertyId && !fixedProperty) {
           button.type = 'button';
           button.textContent = String(day);
           button.dataset.date = value;
-          const blocked = hasCalendarStay() && nightIsBlocked(calendarBlocks, value);
+          const choosingAnyDeparture = isAnyStay() && Boolean(arrival.value && !departure.value && value > arrival.value);
+          const anyTooShort = choosingAnyDeparture && Boolean(anyOptions?.tooShortDepartureDates.includes(value));
+          const anyAllowed = isAnyStay() && Boolean(choosingAnyDeparture ? anyOptions?.departureDates.includes(value) : anyOptions?.arrivalDates.includes(value));
+          const blocked = isAnyStay() ? value >= today() && calendarReady() && !anyAllowed && !anyTooShort : hasCalendarStay() && nightIsBlocked(calendarBlocks, value);
           const departureOnly = blocked && canDepart(value);
           const selectedArrival = value === arrival.value;
           const selectedDeparture = value === departure.value;
           const inRange = Boolean(arrival.value && departure.value && arrival.value < value && value < departure.value);
-          button.disabled = value < today() || !calendarReady() || (blocked && !departureOnly);
+          const noPermittedStay = calendarMinimums?.[value] === null && !canDepart(value);
+          button.disabled = value < today() || !calendarReady() || (isAnyStay() ? !anyAllowed && !anyTooShort : (blocked && !departureOnly) || noPermittedStay);
           if (selectedArrival) button.classList.add('is-arrival');
           if (selectedDeparture) button.classList.add('is-departure');
           if (inRange) button.classList.add('is-in-range');
           if (blocked) button.classList.add('is-unavailable');
+          const tooShort = (isAnyStay() ? anyTooShort : tooShortDeparture(value)) && !button.disabled;
+          if (tooShort) {
+            button.classList.add('is-too-short');
+            button.setAttribute('aria-disabled', 'true');
+            button.setAttribute('aria-describedby', minimumGuidance.id);
+            button.addEventListener('pointerenter', () => showMinimumTooltip(button));
+            button.addEventListener('pointerleave', deferMinimumTooltipDismissal);
+            button.addEventListener('focus', () => showMinimumTooltip(button));
+            button.addEventListener('blur', deferMinimumTooltipDismissal);
+          }
           button.setAttribute('aria-pressed', String(selectedArrival || selectedDeparture));
-          const availability = value < today() ? 'past date' : !hasCalendarStay() ? 'availability not checked'
-            : !calendarReady() ? 'availability unknown' : blocked ? departureOnly ? 'unavailable for arrival, available as departure' : 'unavailable' : 'available';
-          button.setAttribute('aria-label', `${dayLabel.format(parseDate(value))}, ${availability}${selectedArrival ? ', selected arrival' : selectedDeparture ? ', selected departure' : inRange ? ', selected stay' : ''}`);
-          button.addEventListener('click', () => selectDate(value));
+          const availability = value < today() ? 'past date' : !calendarReady() ? 'availability unknown' : noPermittedStay ? 'no permitted stay length' : blocked ? departureOnly ? 'unavailable for arrival, available as departure' : 'unavailable' : 'available';
+          button.setAttribute('aria-label', `${dayLabel.format(parseDate(value))}, ${tooShort ? `too early for departure, ${minimumStayLabel()}` : availability}${selectedArrival ? ', selected arrival' : selectedDeparture ? ', selected departure' : inRange ? ', selected stay' : ''}`);
+          button.addEventListener('click', () => {
+            if (tooShort) {
+              showMinimumTooltip(button);
+              return;
+            }
+            hideMinimumTooltip();
+            selectDate(value);
+          });
           days.append(button);
         }
         section.append(heading, weekdays, days);
@@ -578,6 +790,7 @@ if (propertyId && !fixedProperty) {
     const selectDate = (value: string) => {
       if (!calendarReady()) return;
       const choosingDeparture = Boolean(arrival.value && !departure.value && value > arrival.value);
+      if (isAnyStay() && !(choosingDeparture ? anyOptions?.departureDates.includes(value) : anyOptions?.arrivalDates.includes(value))) return;
       if (hasCalendarStay() && (choosingDeparture
         ? rangeIsBlocked(calendarBlocks, arrival.value, value)
         : nightIsBlocked(calendarBlocks, value))) {
@@ -592,7 +805,7 @@ if (propertyId && !fixedProperty) {
         calendarMessage.textContent = `Arrival: ${dayLabel.format(parseDate(value))}. Now choose your departure date.`;
       } else {
         const earliestDeparture = addDays(arrival.value, minimumNights());
-        if (value < earliestDeparture) {
+        if (!isAnyStay() && value < earliestDeparture) {
           calendarMessage.textContent = `This stay needs at least ${minimumNights()} ${minimumNights() === 1 ? 'night' : 'nights'}. Choose a later departure date.`;
           return;
         }
@@ -602,6 +815,11 @@ if (propertyId && !fixedProperty) {
       updateDateLabels();
       renderCalendar();
       rememberSelection();
+      if (isAnyStay()) {
+        focusMatches = Boolean(departure.value);
+        void loadCalendar();
+        return;
+      }
       if (departure.value) {
         if (mobileSheetMode) closeMobileSheet(true);
         else {
@@ -686,6 +904,12 @@ if (propertyId && !fixedProperty) {
 
     calendar.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
+      if (!minimumTooltip.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        hideMinimumTooltip();
+        return;
+      }
       if (mobileSheetMode) closeMobileSheet(false);
       else {
         setCalendarOpen(false);
@@ -698,6 +922,13 @@ if (propertyId && !fixedProperty) {
     });
     sheetBackdrop?.addEventListener('click', () => closeMobileSheet(false));
     panel.addEventListener('keydown', (event) => {
+      // A pointer-opened tooltip can be visible while the date trigger has focus.
+      if (event.key === 'Escape' && !minimumTooltip.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        hideMinimumTooltip();
+        return;
+      }
       if (event.key === 'Escape' && !mobileSheetMode && panel.classList.contains('compact-booking-panel--calendar-open')) {
         setCalendarOpen(false);
         (dateTrigger || arrival).focus({ preventScroll: true });
@@ -732,6 +963,7 @@ if (propertyId && !fixedProperty) {
     const isBespoke = () => property.value === 'bespoke-arrangement';
     const updateStayLinks = () => {
       const selected = configured.find((stay) => stay.id === property.value);
+      panel.dataset.stayColour = selected?.id || '';
       const details = stayPresentation[property.value];
       const parameters = panel.querySelector<HTMLElement>('[data-stay-parameters]');
       if (parameters) {
@@ -745,18 +977,19 @@ if (propertyId && !fixedProperty) {
       }
       const bespokeSummary = panel.querySelector<HTMLElement>('[data-stay-bespoke]');
       if (bespokeSummary) bespokeSummary.hidden = !isBespoke() || checkedQuote?.pricingAvailable === true;
-      if (stayName) stayName.textContent = selected?.name || 'Find a suitable stay';
+      if (stayName) stayName.textContent = selected?.name || 'Any stay';
       const explore = panel.querySelector<HTMLAnchorElement>('[data-compact-stay-explore]');
       if (explore) {
         const params = new URLSearchParams(new FormData(form) as unknown as Record<string, string>);
         if (arrival.value && departure.value) params.set('quickCheck', 'checked');
-        explore.href = selected ? `/listings/${selected.listingSlug}/?${params}` : '/listings/';
+        if (!selected) params.set('stayMode', 'any');
+        explore.href = selected ? `/listings/${selected.listingSlug}/?${params}` : `/listings/?${params}`;
         explore.setAttribute('aria-label', selected ? `Explore stay — ${selected.name}` : 'Explore stays');
       }
       panel.querySelectorAll<HTMLButtonElement>('[data-compact-stay-link]').forEach((link) => {
         const stay = configured.find((item) => item.id === link.dataset.compactStayLink);
-        if (!stay) return;
-        link.setAttribute('aria-pressed', String(stay.id === property.value));
+        if (!stay && link.dataset.compactStayLink !== '') return;
+        link.setAttribute('aria-pressed', String((stay?.id || '') === property.value));
       });
     };
     if (panel.querySelector('[data-stay-parameters]')) {
@@ -839,6 +1072,7 @@ if (propertyId && !fixedProperty) {
       for (const name of ['propertyId', 'arrival', 'departure', 'adults', 'children', 'infants', 'pets']) {
         params.set(name, String(data.get(name) ?? ''));
       }
+      if (isAnyStay()) params.set('stayMode', 'any');
       return `/book/?${params.toString()}`;
     };
     const continueLink = (label: string) => {
@@ -962,11 +1196,17 @@ if (propertyId && !fixedProperty) {
     // Only non-contact selections and provisional display results are retained.
     // The full request and submission APIs remain authoritative for price/availability.
     const checkedResultStorageKey = 'olrig-quick-check-result';
+    const navigationKey = () => {
+      const query = new URLSearchParams(location.search);
+      return JSON.stringify([panel.dataset.source, panel.dataset.listingProperty,
+        ['propertyId', 'arrival', 'departure', 'adults', 'children', 'infants', 'pets', 'stayMode'].map(name => query.get(name))]);
+    };
     const rememberSelection = (quote?: QuoteResponse) => {
       panel.toggleAttribute('data-active-stay', Boolean(arrival.value && departure.value));
       try {
         sessionStorage.setItem(checkedResultStorageKey, JSON.stringify({
           version: 1,
+          sourceKey: navigationKey(),
           guestsEdited,
           checkedAt: quote ? Date.now() : 0,
           selection: continuationHref(),
@@ -991,7 +1231,7 @@ if (propertyId && !fixedProperty) {
       setCalendarOpen(false);
       if (guests) guests.open = false;
       initialising = true;
-      let saved: { version?: number; selection?: string; checkedAt?: number; guestsEdited?: boolean; quote?: QuoteResponse } | null = null;
+      let saved: { version?: number; sourceKey?: string; selection?: string; checkedAt?: number; guestsEdited?: boolean; quote?: QuoteResponse } | null = null;
       let savedParams: URLSearchParams | undefined;
       try {
         saved = JSON.parse(sessionStorage.getItem(checkedResultStorageKey) || 'null');
@@ -1008,12 +1248,13 @@ if (propertyId && !fixedProperty) {
         for (const key of ['propertyId', 'arrival', 'departure', 'adults', 'children', 'infants', 'pets']) query.set(key, String(initial[key]));
         query.set('bookingContinue', panel.dataset.initialStep === 'stay' ? 'edit' : 'checked');
       }
-      const explicitInputs = ['arrival', 'departure', 'adults', 'children', 'infants', 'pets', 'propertyId'].some((name) => query.has(name));
-      const params = explicitInputs ? query : savedParams || query;
+      const explicitInputs = ['arrival', 'departure', 'adults', 'children', 'infants', 'pets', 'propertyId', 'stayMode'].some((name) => query.has(name));
+      const params = panel.dataset.initialSelection || (explicitInputs && saved?.sourceKey !== navigationKey()) ? query : savedParams || query;
       arrival.value = '';
       departure.value = '';
       for (const input of guestInputs()) input.value = input.defaultValue;
-      const requestedStay = panel.dataset.listingProperty || params.get('propertyId') || '';
+      const explicitAnyStay = !panel.dataset.initialSelection && (query.get('stayMode') === 'any' || (!panel.dataset.listingProperty && params.get('stayMode') === 'any'));
+      const requestedStay = explicitAnyStay ? '' : panel.dataset.listingProperty || params.get('propertyId') || '';
       property.value = configured.some((stay) => stay.id === requestedStay) ? requestedStay : '';
       prepopulateFromQuery(params);
       const guestNames = ['adults', 'children', 'infants', 'pets'];
@@ -1090,7 +1331,10 @@ if (propertyId && !fixedProperty) {
       if (stayMenu?.open && event.target instanceof Node && !stayMenu.contains(event.target)) stayMenu.open = false;
     });
     for (const input of form.querySelectorAll<HTMLInputElement>('input')) input.addEventListener('input', () => {
-      if (guestInputs().includes(input)) { guestsEdited = true; updateGuestsSummary(); }
+      if (guestInputs().includes(input)) {
+        guestsEdited = true; updateGuestsSummary(); anyOptions = null;
+        if (isAnyStay() && panel.classList.contains('compact-booking-panel--calendar-open')) void loadCalendar();
+      }
       clearResult();
     });
 
@@ -1119,43 +1363,10 @@ if (propertyId && !fixedProperty) {
       const data = new FormData(form);
       let safeAnalytics = { source: panel.dataset.source || 'unknown', property: property.value || 'none' };
       try {
-        if (!property.value) {
-          const partySize = ['adults', 'children', 'infants']
-            .reduce((total, name) => total + Number(data.get(name) || 0), 0);
-          const candidates = configured
-            .filter((candidate) => candidate.id !== 'bespoke-arrangement' && candidate.maximumGuests >= partySize)
-            .sort((a, b) => a.maximumGuests - b.maximumGuests);
-          let selected: typeof candidates[number] | undefined;
-          for (const candidate of candidates) {
-            const params = new URLSearchParams({ property: candidate.id, from: arrival.value, to: departure.value });
-            if (panel.dataset.bookingReference) params.set('bookingReference', panel.dataset.bookingReference);
-            const response = await fetch(`/api/availability/?${params}`);
-            const availability = await response.json() as { blocks?: unknown[]; error?: string };
-            if (revision !== inputRevision) return;
-            if (!response.ok) throw new Error(availability.error || 'Availability could not be checked.');
-            if (!availability.blocks?.length) {
-              selected = candidate;
-              break;
-            }
-          }
-          if (!selected) {
-            showBlockedOutcome({bookingOutcome:'unavailable',message:'Those dates are unavailable. Please choose different dates.'});
-            window.olrigAnalytics?.track('compact_booking_result', {
-              source: panel.dataset.source || 'unknown', property: 'none', result: 'unavailable',
-            });
-            return;
-          }
-          property.value = selected.id;
-          updateStayLinks();
-          applyGuestDefault();
-          for (const input of guestInputs()) data.set(input.name, input.value);
-          property.dataset.minimumNights = String(selected.minimumNights);
-          if (panel.classList.contains('compact-booking-panel--calendar-open')) void loadCalendar();
-          if (recommendation) {
-            recommendation.dataset.name = selected.name;
-            recommendation.dataset.slug = selected.listingSlug;
-            recommendation.hidden = false;
-          }
+        if (isAnyStay()) {
+          checking = false; submit.disabled = false;
+          openCalendar();
+          return;
         } else {
           const availabilityParams = new URLSearchParams({
             property: property.value, from: arrival.value, to: departure.value,
@@ -1219,7 +1430,7 @@ if (propertyId && !fixedProperty) {
       } finally {
         if (revision === inputRevision) {
           submit.disabled = false; checking = false;
-          checkError = checkedQuote ? '' : status.textContent || 'The stay could not be checked. Please try again.';
+          checkError = checkedQuote || isAnyStay() ? '' : status.textContent || 'The stay could not be checked. Please try again.';
           notifyCheck();
         }
       }
@@ -1269,9 +1480,19 @@ if (propertyId && !fixedProperty) {
       },
     };
     property.addEventListener('change', () => {
+      const url = new URL(location.href);
+      if (isAnyStay()) url.searchParams.set('stayMode', 'any'); else url.searchParams.delete('stayMode');
+      history.replaceState(history.state, '', url);
+      calendarRevision += 1;
+      anyRequest?.abort();
+      anyOptions = null;
+      calendarMinimums = null;
+      calendarLoading = false;
       applyGuestDefault();
       updateMode(true);
+      if (isAnyStay()) { openCalendar(); return; }
       if (panel.classList.contains('compact-booking-panel--calendar-open')) void loadCalendar();
+      else renderCalendar();
       if (arrival.value && departure.value) form.requestSubmit();
     });
     initialiseFromSession();
@@ -1408,7 +1629,32 @@ if (propertyId && !fixedProperty) {
     width: min(44rem, calc(100vw - 2rem));
     min-width: 0; margin: 0; padding: 0.8rem;
     overflow-y: auto;
+    overflow-anchor: none;
     border: 1px solid var(--line); border-radius: 0.75rem; background: #fff;
+  }
+  .compact-booking-panel[data-stay-colour=""] { --stay-colour: #536159; --stay-tint: #edf0ee; }
+  .compact-date-calendar__selection { margin: 0.4rem 0 0.7rem; font-weight: 750; overflow-wrap: anywhere; }
+  .compact-calendar-stays { list-style: none; margin: 0 0 0.8rem; padding: 0; display: grid; gap: 0.4rem; }
+  .compact-calendar-stays :global(.compact-calendar-stay) {
+    display: block; width: 100%; min-width: 0; text-align: left; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-inline-start: 4px solid var(--stay-colour, #66736b);
+    border-radius: 0.4rem; background: #fff; padding: 0.55rem 0.65rem; overflow-wrap: anywhere;
+  }
+  .compact-calendar-stays :global(button.compact-calendar-stay) { cursor: pointer; min-height: 44px; }
+  .compact-calendar-stays :global(button.compact-calendar-stay:hover) { background: var(--stay-tint); }
+  .compact-calendar-stays :global(.compact-calendar-stay__title) { font-size: 0.9rem; font-weight: 700; }
+  .compact-calendar-stays :global(.compact-calendar-stay__detail) { display: block; font-size: 0.82rem; margin-top: 0.2rem; }
+  .compact-calendar-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .compact-date-calendar__minimum { margin: 0.6rem 0; font-size: 0.9rem; font-weight: 700; }
+  .compact-date-calendar__tooltip {
+    position: fixed; inset: auto; margin: 0; border: 0; width: max-content;
+    max-width: calc(100vw - 1rem); padding: 0.4rem 0.65rem;
+    border-radius: 0.35rem; background: #20312b; color: #fff; font-size: 0.85rem;
+    line-height: 1.4; box-shadow: 0 2px 6px #0003;
+  }
+  [data-compact-calendar-minimum][hidden], [data-compact-minimum-tooltip][hidden] { display: none; }
+  .compact-date-calendar :global(.compact-date-calendar__days button.is-too-short) {
+    color: #59635d; background: #f0f0eb; cursor: help;
   }
   .compact-date-calendar__months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
   .compact-date-calendar :global(.compact-date-calendar__month) { min-width: 0; }
@@ -1427,7 +1673,6 @@ if (propertyId && !fixedProperty) {
   @media (min-width: 700px) {
     .compact-date-calendar { max-width: calc(100vw - 6rem); }
   }
-  .compact-date-calendar legend { padding: 0 0.35rem; font-weight: 700; }
   .compact-date-calendar__toolbar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 0.5rem; }
   .compact-date-calendar__toolbar strong { text-align: center; }
   .compact-date-calendar__toolbar button {
@@ -1444,12 +1689,12 @@ if (propertyId && !fixedProperty) {
   .compact-date-calendar :global(.compact-date-calendar__days button:not(:disabled):focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .compact-date-calendar :global(.compact-date-calendar__days button.is-in-range) {
     border-radius: 0;
-    background: #eef4eb;
+    background: var(--stay-tint, #eef4eb);
   }
   .compact-date-calendar :global(.compact-date-calendar__days button:is(.is-arrival, .is-departure)) {
-    background: var(--soft-accent);
+    background: var(--stay-tint, var(--soft-accent));
     color: var(--ink);
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: inset 0 0 0 2px var(--stay-colour, var(--accent));
     font-weight: 800;
   }
   .compact-date-calendar :global(.compact-date-calendar__days button:disabled) { color: var(--muted); opacity: 0.45; }
@@ -1623,16 +1868,6 @@ if (propertyId && !fixedProperty) {
       line-height: 1;
     }
 
-    .compact-booking-panel--mobile-dialogs .compact-date-calendar > legend {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
 
     .compact-booking-panel--mobile-dialogs .compact-sheet__header {
       display: flex;

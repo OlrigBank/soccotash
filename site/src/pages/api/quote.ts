@@ -6,7 +6,8 @@ import { isSameOrigin } from '../../lib/admin/auth';
 import { getProperty } from '../../lib/booking/config';
 import { isIsoDate, nightsBetween } from '../../lib/booking/dates';
 import { getBlocks } from '../../lib/booking/repository';
-import { getPublishedPricingQuote, publicQuotePayload } from '../../lib/pricing/public';
+import { stayQuotePayload } from '../../lib/booking/stay-quote';
+import { getPublishedPricingQuote } from '../../lib/pricing/public';
 import type { PricingSimulationInput } from '../../lib/pricing/types';
 import { compatibilityGuestTotal, validatePartyComposition } from '../../lib/booking/party-composition';
 import { assessPublishedOccupancy } from '../../lib/occupancy/assessment';
@@ -66,14 +67,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       cancellationPlan: 'flexible',
     };
     const quote = await getPublishedPricingQuote(input);
-    const decision = directOfferDecision({ propertyId, occupancyOutcome: occupancyAssessment.result.outcome, pricingQuote: quote });
-    const payload = quote ? publicQuotePayload(quote) : { pricingAvailable: false };
-    return Response.json({
-      ...payload, ...decision,
-      eligible: decision.bookingOutcome === 'payment' || decision.bookingOutcome === 'review',
-      occupancyAssessment: { ...occupancyAssessment.result, standardThresholds: occupancyAssessment.standardThresholds },
-      error: decision.bookingOutcome === 'unsuitable' ? decision.message : undefined,
-    }, { status: decision.bookingOutcome === 'unsuitable' ? 422 : 200, headers: { 'cache-control': 'no-store' } });
+    const payload = stayQuotePayload(propertyId, occupancyAssessment, quote);
+    return Response.json(payload, { status: payload.bookingOutcome === 'unsuitable' ? 422 : 200, headers: { 'cache-control': 'no-store' } });
 
   } catch (error) {
     if (error instanceof Error && ['INVALID_PARTY_COMPOSITION', 'INVALID_OCCUPANCY_INPUT'].includes((error as Error & { code?: string }).code || error.message)) {

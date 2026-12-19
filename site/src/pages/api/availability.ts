@@ -3,8 +3,9 @@ import { getEditableRequestJourney } from '../../lib/booking/request-journey.ts'
 import type { APIRoute } from 'astro';
 import { getAvailabilityProperty, getAvailabilityProperties, getProperty } from '../../lib/booking/config';
 import { isIsoDate, nightsBetween } from '../../lib/booking/dates';
-import { getBlocks, isCalendarStale } from '../../lib/booking/repository';
-import { syncProperty } from '../../lib/booking/sync';
+import { getBlocks } from '../../lib/booking/repository';
+import { getPublishedMinimumStays } from '../../lib/pricing/public';
+import { refreshPublicAvailability } from '../../lib/booking/public-availability';
 
 export const prerender = false;
 
@@ -24,17 +25,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
     const reference = url.searchParams.get('bookingReference');
     const journey = reference ? await getEditableRequestJourney(reference, await sessionAccount(cookies)) : null;
     if (reference && !journey) return Response.json({ error: 'This booking can no longer be edited here. Return to your booking.' }, { status: 409, headers: { 'cache-control': 'private, no-store' } });
-    let refreshWarning: string | undefined;
-    for (const resource of getAvailabilityProperties(property)) {
-    if (await isCalendarStale(resource.id, 30)) {
-      try {
-        await syncProperty(resource.id);
-      } catch (error) {
-        console.error('Calendar refresh failed; serving stored availability.', error);
-        refreshWarning = 'The latest Airbnb refresh failed; stored availability is being shown.';
-      }
-    }
-    }
+    const refreshWarning = await refreshPublicAvailability(property);
     return Response.json(
       {
         propertyId,
@@ -43,6 +34,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
         from,
         to,
         blocks: await getBlocks(propertyId, from, to, journey?.id),
+        minimumNightsByArrival: await getPublishedMinimumStays(propertyId, from, to, property.minimumNights),
         refreshWarning,
       },
       { headers: { 'cache-control': 'no-store' } },

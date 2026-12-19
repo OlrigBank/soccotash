@@ -79,7 +79,7 @@ test('the homepage follows Check availability with stay descriptions then photog
   assert.match(homepage, /kendalcastle\.png[\s\S]*Plan your stay[\s\S]*Our local guide/);
 });
 
-test('the suggested stay confirms availability without exposing quote details', async () => {
+test('the compact checked result presents totals without internal quote details', async () => {
   const compactPanel = await source('src/components/CompactBookingPanel.astro');
 
   assert.match(compactPanel, /const suggestedStay = panel\.dataset\.autoSelectProperty === 'true'/);
@@ -87,8 +87,6 @@ test('the suggested stay confirms availability without exposing quote details', 
   assert.match(compactPanel, /if \(body\.lines\?\.length && !suggestedStay\)/);
   assert.match(compactPanel, /if \(body\.estimatedPricing && !suggestedStay\)/);
   assert.doesNotMatch(compactPanel, /Suggested stay arrangement/);
-  assert.match(compactPanel, /\.sort\(\(a, b\) => a\.maximumGuests - b\.maximumGuests\)/);
-  assert.match(compactPanel, /for \(const candidate of candidates\)/);
   assert.doesNotMatch(compactPanel, /continueLink\('Reserve'\)/);
   assert.match(compactPanel, /quickTotalValue\.textContent = money\(guestTotalPence, currency\)/);
   assert.match(compactPanel, /submit\.textContent = requestPage \? 'Continue to your details' : 'Book'/);
@@ -96,7 +94,6 @@ test('the suggested stay confirms availability without exposing quote details', 
   assert.match(compactPanel, /if \(quickTotal && body\.estimatedPricing\)/);
   assert.match(compactPanel, /renderSuggestedResult\([\s\S]*body\.estimatedPricing\.guestTotalPence/);
   assert.match(compactPanel, /You won't be charged yet/);
-  assert.match(compactPanel, /Those dates are unavailable\. Please choose different dates\./);
   assert.match(compactPanel, /String\(date\.getUTCDate\(\)\)\.padStart\(2, '0'\)/);
 });
 

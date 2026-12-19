@@ -30,7 +30,17 @@ for (const [index, entry] of ['/', '/listings/cottage/', '/book/'].entries()) {
     date.setUTCDate(14); const departure = date.toISOString().slice(0, 10);
     await panel.locator(`[data-date="${arrival}"]`).click();
     await panel.locator(`[data-date="${departure}"]`).click();
-    await panel.locator('[data-compact-booking-form] button[type="submit"]').click();
+    if (entry === '/listings/cottage/') {
+      await panel.locator('[data-compact-booking-form] button[type="submit"]').click();
+    } else {
+      // Generic widgets keep comparison open until the guest chooses a matching stay.
+      await expect(panel.locator('[data-compact-date-calendar]')).toBeVisible();
+      const cottage = panel.locator('[data-choose-calendar-stay="cottage"]');
+      await expect(cottage).toContainText('total');
+      await cottage.click();
+      await expect(panel.locator('[name="propertyId"]')).toHaveValue('cottage');
+      await expect(panel.locator('[data-compact-date-calendar]')).toBeHidden();
+    }
     await panel.getByRole('button', { name: entry === '/book/' ? 'Continue to your details' : 'Book', exact: true }).click();
     await expect(page).toHaveURL(/\/book\//);
     await expect(page.getByLabel('Booker name')).toBeVisible();

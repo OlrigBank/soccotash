@@ -74,7 +74,9 @@
     "docker:dev:logs": "docker compose -f compose.yaml -f compose.dev.yaml logs -f site",
     "docker:dev:down": "docker compose -f compose.yaml -f compose.dev.yaml stop site",
     "test:booking-rules": "playwright test --config=playwright.booking-rules.config.ts",
-    "generate:booking-rule-scenarios": "node scripts/booking-rule-scenarios.mjs"
+    "generate:booking-rule-scenarios": "node scripts/booking-rule-scenarios.mjs",
+    "test:minimum-stay-rules": "node --experimental-strip-types site/tests/pricing/minimum-stay.test.ts && playwright test --config=playwright.minimum-stay-rules.config.ts",
+    "test:any-stay": "node --experimental-strip-types site/tests/booking-lifecycle/any-stay-contract.test.ts && node --experimental-strip-types site/tests/pricing/minimum-stay.test.ts && playwright test --config=playwright.any-stay.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

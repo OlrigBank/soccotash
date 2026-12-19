@@ -1,3 +1,4 @@
+import { anyStayResponseFixture } from '../support/any-stay-response-fixture';
 import { expect, test, type Page } from '@playwright/test';
 
 const url = '/book/?propertyId=main-house&arrival=2026-10-19&departure=2026-10-23&adults=6&children=0&infants=0&pets=0';
@@ -15,6 +16,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     return route.fulfill({ json: { blocks: blocks.filter(block => block.startsOn < params.get('to')! && block.endsOn > params.get('from')!) } });
   });
   await page.route('**/api/quote/**', route => route.fulfill({ json: quote }));
+  await page.route('**/api/stay-options/', route => route.fulfill({ json: anyStayResponseFixture(route.request().postDataJSON()) }));
   // No request is created by these UI tests, even on an unexpected submission.
   await page.route('**/api/provisional-bookings/**', route => route.fulfill({ status: 500, json: { error: 'Fixture: request not saved.' } }));
 });
@@ -68,8 +70,10 @@ test('calendar shows two months, blocks occupied nights and permits a boundary d
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-date="2026-10-22"]')).toBeFocused();
   await expect(page.locator('[data-date="2026-10-24"]')).toHaveAccessibleName(/available as departure/);
-  await page.locator('[data-date="2026-10-23"]').click();
-  await expect(page.locator('[data-compact-calendar-message]')).toContainText('at least 2 nights');
+  await page.locator('[data-date="2026-10-23"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-compact-minimum-tooltip]')).toHaveText('2 nights minimum');
+  await expect(page.locator('[data-compact-calendar-minimum]')).toContainText('earliest permitted departure 24 October 2026');
   await page.locator('[data-date="2026-10-31"]').click();
   await expect(page.locator('[data-compact-calendar-message]')).toContainText('unavailable nights');
   await page.locator('[data-date="2026-10-24"]').click();
@@ -188,10 +192,12 @@ test('unpriced Bespoke checks dates but stays outside the payment journey', asyn
  await expect(page.locator('[data-booking-contact]')).toBeHidden();
 });
 
-test('empty generic selection shows current and next month with no availability claims', async ({ page }) => {
+test('empty generic selection shows current and next month with the three standard stays', async ({ page }) => {
   await page.goto('/book/'); await openDates(page);
   await expect(page.locator('[data-compact-calendar-months] h3')).toHaveText(['September 2026', 'October 2026']);
-  await expect(page.locator('[data-compact-calendar-availability]')).toHaveText('Choose a stay to see its unavailable dates.');
+  await expect(page.locator('[data-calendar-stay-row]')).toHaveCount(3);
+  await expect(page.locator('[data-compact-stay-name]')).toHaveText('Any stay');
+  await expect(page.locator('[data-compact-calendar-availability]')).toContainText('one stay can accommodate your whole visit');
   await noOverflow(page);
 });
 
@@ -208,22 +214,15 @@ test('responsive calendar stays inside the page at the dock breakpoint', async (
   }
 });
 
-test('automatic stay selection refreshes an already open neutral calendar', async ({ page }) => {
-  let release: () => void = () => {};
-  const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/availability/**', async route => {
-    const params = new URL(route.request().url()).searchParams;
-    if (params.get('from') === '2026-10-19' && params.get('to') === '2026-10-23') {
-      await pending;
-      return route.fulfill({ json: { blocks: [] } });
-    }
-    return route.fulfill({ json: { blocks } });
-  });
+test('Any stay retains its comparison until the guest explicitly chooses a match', async ({ page }) => {
   await page.goto(url.replace('propertyId=main-house&', '').replace('adults=6', 'adults=2'));
-  await openDates(page);
-  await expect(page.locator('[data-compact-calendar-availability]')).toContainText('Choose a stay');
-  release();
+  await expect(page.locator('[data-compact-date-calendar]')).toBeVisible();
+  await expect(page.locator('[data-choose-calendar-stay]')).toHaveCount(3);
+  await expect(page.locator('[name="propertyId"]')).toHaveValue('');
+  await page.locator('[data-choose-calendar-stay="cottage"]').click();
   await expect(page.locator('[name="propertyId"]')).toHaveValue('cottage');
+  await expect(page.locator('[data-compact-date-calendar]')).toBeHidden();
+  await openDates(page);
   await expect(page.locator('[data-date="2026-10-25"]')).toBeDisabled();
   await expect(page.locator('[data-date="2026-10-25"]')).toHaveAccessibleName(/unavailable/);
 });

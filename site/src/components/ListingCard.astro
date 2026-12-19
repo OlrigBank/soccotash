@@ -1,13 +1,15 @@
 ---
+import { getProperties } from '../lib/booking/config';
 const { entry } = Astro.props;
 const slug = entry.data.slug || entry.id;
+const property = getProperties().find(property => property.listingSlug === slug);
 const facts = [entry.data.sleeps, entry.data.bedrooms, entry.data.bathrooms].filter(Boolean);
 ---
 
 <article class="card">
   <a class="card-link" href={`/listings/${slug}/`}>
     {entry.data.image ? <img src={entry.data.image} alt={entry.data.title} loading="lazy" /> : null}
-    <div class="card-content">
+    <div class="card-content stay-identity" data-stay-colour={property?.id}>
       <h3>{entry.data.title}</h3>
       {entry.data.summary ? <p>{entry.data.summary}</p> : null}
       {facts.length ? <p class="listing-facts">{facts.join(' · ')}</p> : null}

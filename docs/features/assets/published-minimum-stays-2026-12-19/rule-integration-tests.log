@@ -1,0 +1,57 @@
+
+> olrigbank-web@0.1.0 test:minimum-stay-rules
+> node --experimental-strip-types site/tests/pricing/minimum-stay.test.ts && playwright test --config=playwright.minimum-stay-rules.config.ts
+
+✔ published Cottage restriction supersedes the two-night configuration and matches quote evaluation (5.959158ms)
+✔ the configuration remains a lower bound and applies without a published plan (0.338682ms)
+✔ date, listing, lead time, channel and rate-plan conditions match the quote engine (0.568235ms)
+✔ stay-length conditions are evaluated for each candidate rather than taking the largest configured minimum (2.607643ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19.200557
+
+Running 12 tests using 4 workers
+
+(node:92766) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92769) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92765) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92767) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 [phone-320x800] › tests/minimum-stay-rules/published-minimum.spec.ts:49:1 › without a published plan the calendar uses the configured lower bound (467ms)
+(node:93185) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 [phone-320x800] › tests/minimum-stay-rules/published-minimum.spec.ts:37:1 › arrival-specific published rules refresh on arrival and month changes (1.6s)
+  ✓   1 [phone-390x844] › tests/minimum-stay-rules/published-minimum.spec.ts:7:1 › Cottage calendar and real availability endpoint use published restrictions rather than the two-night fallback (2.1s)
+  ✓   3 [phone-320x800] › tests/minimum-stay-rules/published-minimum.spec.ts:7:1 › Cottage calendar and real availability endpoint use published restrictions rather than the two-night fallback (2.2s)
+(node:93254) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:93357) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:93371) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   6 [phone-390x844] › tests/minimum-stay-rules/published-minimum.spec.ts:49:1 › without a published plan the calendar uses the configured lower bound (316ms)
+  ✓   5 [phone-390x844] › tests/minimum-stay-rules/published-minimum.spec.ts:37:1 › arrival-specific published rules refresh on arrival and month changes (1.8s)
+(node:93627) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:93574) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   8 [tablet-768x1024] › tests/minimum-stay-rules/published-minimum.spec.ts:37:1 › arrival-specific published rules refresh on arrival and month changes (1.8s)
+  ✓   7 [tablet-768x1024] › tests/minimum-stay-rules/published-minimum.spec.ts:7:1 › Cottage calendar and real availability endpoint use published restrictions rather than the two-night fallback (2.2s)
+  ✓  10 [tablet-768x1024] › tests/minimum-stay-rules/published-minimum.spec.ts:49:1 › without a published plan the calendar uses the configured lower bound (440ms)
+(node:93864) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:93851) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 [desktop-1440x900] › tests/minimum-stay-rules/published-minimum.spec.ts:7:1 › Cottage calendar and real availability endpoint use published restrictions rather than the two-night fallback (1.9s)
+  ✓  11 [desktop-1440x900] › tests/minimum-stay-rules/published-minimum.spec.ts:49:1 › without a published plan the calendar uses the configured lower bound (311ms)
+  ✓  12 [desktop-1440x900] › tests/minimum-stay-rules/published-minimum.spec.ts:37:1 › arrival-specific published rules refresh on arrival and month changes (1.3s)
+
+  12 passed (10.3s)
