@@ -111,7 +111,7 @@ const structuredData = vacationRentalStructuredData({
   ) : null}
 
   <div class="listing-opening">
-    <section class="hero listing-opening__description">
+    <section class="hero listing-opening__description stay-identity" data-stay-colour={bookingProperty?.id}>
       {entry.data.heroEyebrow ? <p class="eyebrow">{entry.data.heroEyebrow}</p> : null}
       <h1>{entry.data.heroTitle ?? entry.data.title}</h1>
       {entry.data.summary ? <p>{entry.data.summary}</p> : null}

@@ -32,7 +32,7 @@ test('the listing puts the main image before Check availability and the descript
   const template = await source('src/pages/listings/[slug].astro');
   const image = template.indexOf('class="listing-hero-image"');
   const panel = template.indexOf('<CompactBookingPanel');
-  const description = template.indexOf('class="hero listing-opening__description"');
+  const description = template.indexOf('class="hero listing-opening__description');
   assert.ok(image >= 0 && panel > image && description > panel);
   assert.match(template, /quickCheck=\{true\}/);
   assert.match(template, /mobileDock=\{true\}/);

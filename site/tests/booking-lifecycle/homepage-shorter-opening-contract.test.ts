@@ -25,7 +25,6 @@ test('written stay descriptions retain the approved order, characteristics and h
   const homepage = await source('src/pages/index.astro');
 
   assert.match(homepage, /<ul class="ways-to-stay__descriptions" aria-label="Ways to stay by party size">/);
-  assert.match(homepage, /standardStays\.map\(\(stay\) => <li>/);
   assert.deepEqual(standardStays.map(({ name, maximumGuests, bedrooms, bathrooms }) => ({ name, maximumGuests, bedrooms, bathrooms })), [
     { name: 'Olrig Bank', maximumGuests: 8, bedrooms: 4, bathrooms: 2 },
     { name: 'Olrig Bank Max', maximumGuests: 12, bedrooms: 6, bathrooms: 3 },

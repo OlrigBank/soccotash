@@ -101,6 +101,7 @@ test('stay selection preserves the landing page and party until Explore stay is 
   await page.route('**/api/quote/**', route => route.fulfill({ json: { pricingAvailable: true, guestTotalPence: 312500, currency: 'GBP' } }));
   await page.goto('/?arrival=2030-01-18&departure=2030-01-23&adults=12');
   const panel = page.locator('[data-compact-booking-panel]');
+  if (await panel.locator('[data-compact-date-trigger]').getAttribute('aria-expanded') === 'true') await panel.locator('[data-compact-date-calendar]').press('Escape');
   await panel.locator('[data-compact-stay-menu] summary').click();
   await panel.getByRole('button', { name: 'Olrig Bank', exact: true }).click();
   await expect(page).toHaveURL(/\/\?arrival=/);

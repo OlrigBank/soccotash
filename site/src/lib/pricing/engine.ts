@@ -1,4 +1,4 @@
-import { formatDate, isIsoDate, nightsBetween, parseDate } from '../booking/dates';
+import { formatDate, isIsoDate, nightsBetween, parseDate } from '../booking/dates.ts';
 import type {
   PricingConditions,
   PricingConflict,
@@ -78,6 +78,59 @@ function commonConditionFailure(
     return `rate plan is ${input.cancellationPlan}`;
   }
   return null;
+}
+
+/** First stay length allowed by the same minimum-stay conditions used by quotes. */
+export function minimumStayForArrival(
+  plan: PricingPlan | null,
+  input: Pick<PricingSimulationInput, 'propertyId' | 'arrival' | 'bookingDate' | 'channel' | 'cancellationPlan'>,
+  configuredMinimum: number,
+): number | null {
+  const rules = plan?.rules.filter(rule => rule.enabled && rule.type === 'minimum_stay') ?? [];
+  const leadDays = nightsBetween(input.bookingDate, input.arrival);
+  for (let nights = configuredMinimum; nights <= 365; nights += 1) {
+    const departure = formatDate(new Date(parseDate(input.arrival).getTime() + nights * DAY_MS));
+    const candidate: PricingSimulationInput = { ...input, departure, guests: 1, pets: 0 };
+    if (rules.every(rule => commonConditionFailure(rule, candidate, nights, leadDays)
+      || nights >= integer(rule.action.nights, 1))) return nights;
+  }
+  return null;
+}
+
+export function evaluateStayRestrictions(rules: PricingRule[], input: PricingSimulationInput) {
+  const nights = nightsBetween(input.arrival, input.departure);
+  const leadDays = nightsBetween(input.bookingDate, input.arrival);
+  const results: Array<{ rule: PricingRule; violated: boolean; reason: string; detail?: string }> = [];
+  for (const rule of rules.filter((candidate) => candidate.enabled && RESTRICTION_TYPES.has(candidate.type))) {
+    const failure = commonConditionFailure(rule, input, nights, leadDays);
+    if (failure) {
+      results.push({ rule, violated: false, reason: failure });
+      continue;
+    }
+    if (rule.type === 'minimum_stay') {
+      const minimum = integer(rule.action.nights, 1);
+      if (nights < minimum) {
+        results.push({ rule, violated: true, detail: `Requires at least ${minimum} nights.`, reason: `stay is ${nights} nights; minimum is ${minimum}` });
+      } else results.push({ rule, violated: false, reason: `minimum satisfied: ${nights} of ${minimum} nights` });
+    }
+    if (rule.type === 'maximum_stay') {
+      const maximum = integer(rule.action.nights, 1);
+      if (nights > maximum) {
+        results.push({ rule, violated: true, detail: `Permits at most ${maximum} nights.`, reason: `stay is ${nights} nights; maximum is ${maximum}` });
+      } else results.push({ rule, violated: false, reason: `maximum satisfied: ${nights} of ${maximum} nights` });
+    }
+    if (rule.type === 'arrival_day_restriction' || rule.type === 'departure_day_restriction') {
+      const days = rule.action.daysOfWeek ?? [];
+      const date = rule.type === 'arrival_day_restriction' ? input.arrival : input.departure;
+      const day = parseDate(date).getUTCDay();
+      const label = rule.type === 'arrival_day_restriction' ? 'arrival' : 'departure';
+      if (!days.length || !days.includes(day)) {
+        results.push({ rule, violated: true, detail: `${label[0].toUpperCase()}${label.slice(1)} weekday is not permitted.`, reason: `${label} weekday ${day} is not in the allowed set` });
+      } else results.push({ rule, violated: false, reason: `${label} weekday is permitted` });
+    }
+  }
+
+  return results;
 }
 
 function percentageAmount(amountPence: number, percentage: number): number {
@@ -283,38 +336,11 @@ export function simulatePricing(plan: PricingPlan, input: PricingSimulationInput
     explanations.push(explanation(rule, false, 'used to calculate payment amounts and deadlines when an offer is accepted'));
   }
 
-  for (const rule of rules.filter((candidate) => candidate.enabled && RESTRICTION_TYPES.has(candidate.type))) {
-    const failure = commonConditionFailure(rule, input, nights, leadDays);
-    if (failure) {
-      explanations.push(explanation(rule, false, failure));
-      continue;
-    }
-    if (rule.type === 'minimum_stay') {
-      const minimum = integer(rule.action.nights, 1);
-      if (nights < minimum) {
-        eligible = false;
-        lines.push(line(rule, 'restriction', 0, `Requires at least ${minimum} nights.`));
-        explanations.push(explanation(rule, true, `stay is ${nights} nights; minimum is ${minimum}`));
-      } else explanations.push(explanation(rule, false, `minimum satisfied: ${nights} of ${minimum} nights`));
-    }
-    if (rule.type === 'maximum_stay') {
-      const maximum = integer(rule.action.nights, 1);
-      if (nights > maximum) {
-        eligible = false;
-        lines.push(line(rule, 'restriction', 0, `Permits at most ${maximum} nights.`));
-        explanations.push(explanation(rule, true, `stay is ${nights} nights; maximum is ${maximum}`));
-      } else explanations.push(explanation(rule, false, `maximum satisfied: ${nights} of ${maximum} nights`));
-    }
-    if (rule.type === 'arrival_day_restriction' || rule.type === 'departure_day_restriction') {
-      const days = rule.action.daysOfWeek ?? [];
-      const date = rule.type === 'arrival_day_restriction' ? input.arrival : input.departure;
-      const day = parseDate(date).getUTCDay();
-      const label = rule.type === 'arrival_day_restriction' ? 'arrival' : 'departure';
-      if (!days.length || !days.includes(day)) {
-        eligible = false;
-        lines.push(line(rule, 'restriction', 0, `${label[0].toUpperCase()}${label.slice(1)} weekday is not permitted.`));
-        explanations.push(explanation(rule, true, `${label} weekday ${day} is not in the allowed set`));
-      } else explanations.push(explanation(rule, false, `${label} weekday is permitted`));
+  for (const restriction of evaluateStayRestrictions(rules, input)) {
+    explanations.push(explanation(restriction.rule, restriction.violated, restriction.reason));
+    if (restriction.violated) {
+      eligible = false;
+      lines.push(line(restriction.rule, 'restriction', 0, restriction.detail!));
     }
   }
 

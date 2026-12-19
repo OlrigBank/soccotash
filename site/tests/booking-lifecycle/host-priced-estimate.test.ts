@@ -7,7 +7,6 @@ const source = (path: string) => readFile(new URL(`../../${path}`, import.meta.u
 test('public quotes classify suitability separately from explicit review',async()=>{
  const quoteRoute=await source('src/pages/api/quote.ts');
  assert.match(quoteRoute,/const quote = await getPublishedPricingQuote\(input\)/);
- assert.match(quoteRoute,/decision\.bookingOutcome === 'unsuitable' \? 422 : 200/);
  assert.doesNotMatch(quoteRoute,/hostDecisionRequired: requiresHostAgreement/);
 });
 

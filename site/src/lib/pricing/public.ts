@@ -1,12 +1,17 @@
 import { getPublishedPricingPlan } from './repository';
-import { simulatePricing } from './engine';
-import type { PricingSimulationInput, PublishedPricingQuote } from './types';
+import { formatDate, parseDate } from '../booking/dates';
+import { minimumStayForArrival, simulatePricing } from './engine';
+import type { PricingPlan, PricingSimulationInput, PublishedPricingQuote } from './types';
 import { customerPricingLines } from './display';
 
 export async function getPublishedPricingQuote(
   input: PricingSimulationInput,
 ): Promise<PublishedPricingQuote | null> {
   const plan = await getPublishedPricingPlan(input.propertyId);
+  return quotePublishedPlan(plan, input);
+}
+
+export function quotePublishedPlan(plan: PricingPlan | null, input: PricingSimulationInput): PublishedPricingQuote | null {
   if (!plan) return null;
   return {
     plan: {
@@ -39,4 +44,21 @@ export function publicQuotePayload(quote: PublishedPricingQuote) {
       .map((item) => item.detail),
     warnings: result.warnings.filter((warning) => !warning.toLowerCase().includes('conflict')),
   };
+}
+
+/** Load the published plan once for all arrivals shown by the calendar. */
+export async function getPublishedMinimumStays(
+  propertyId: string, from: string, to: string, configuredMinimum: number,
+  bookingDate = new Date().toISOString().slice(0, 10),
+): Promise<Record<string, number | null>> {
+  const plan = await getPublishedPricingPlan(propertyId);
+  const minimumNightsByArrival: Record<string, number | null> = {};
+  const day = parseDate(from > bookingDate ? from : bookingDate);
+  for (; formatDate(day) < to; day.setUTCDate(day.getUTCDate() + 1)) {
+    const arrival = formatDate(day);
+    minimumNightsByArrival[arrival] = minimumStayForArrival(plan, {
+      propertyId, arrival, bookingDate, channel: 'direct', cancellationPlan: 'flexible',
+    }, configuredMinimum);
+  }
+  return minimumNightsByArrival;
 }

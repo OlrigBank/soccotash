@@ -26,6 +26,12 @@ async function openHomeAvailability(page: Page) {
 async function chooseDates(page: Page) {
   await openHomeAvailability(page);
   const panel = page.locator(panelSelector);
+  // These quote/navigation scenarios deliberately choose a specific stay.
+  // The Any stay comparison itself has dedicated API and browser coverage.
+  if (!await panel.locator('[name="propertyId"]').inputValue()) {
+    await panel.locator('[data-compact-stay-menu] summary').click();
+    await panel.locator('[data-compact-stay-link="cottage"]').click();
+  }
   await panel.locator('[data-compact-date-trigger]').click();
   await panel.getByRole('button', { name: 'Show next month' }).click();
   const days = panel.locator('[data-compact-calendar-days] button');
@@ -559,6 +565,8 @@ test('Stay buttons support keyboard selection and explicit exploration without d
   await page.keyboard.press('Escape');
   await expect(summary).toBeFocused();
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Any stay', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('button', { name: 'Olrig Bank', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');

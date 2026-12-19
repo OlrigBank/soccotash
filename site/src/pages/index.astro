@@ -66,7 +66,7 @@ const baseNightlyPrices = await getPublishedBaseNightlyPrices(comparedPropertyId
     <h2>Choosing your stay</h2>
     <p>There are three predefined ways to stay at Olrig Bank, depending on the size of your party.</p>
     <ul class="ways-to-stay__descriptions" aria-label="Ways to stay by party size">
-      {standardStays.map((stay) => <li>
+      {standardStays.map((stay) => <li class="stay-identity" data-stay-colour={stay.id}>
         <h3>Up to {stay.maximumGuests} guests — <a href={`/listings/${stay.listingSlug}/`}>{stay.name}</a></h3>
         <p>{stay.description}</p>
         <p>Base price per night: <strong>{formatBaseNightlyPrice(baseNightlyPrices[stay.id])}</strong></p>
