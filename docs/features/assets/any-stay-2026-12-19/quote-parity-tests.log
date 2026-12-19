@@ -1,0 +1,17 @@
+
+Running 4 tests using 4 workers
+
+(node:139866) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:139873) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:139867) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:139879) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [phone-320x800] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (344ms)
+  ✓  3 [phone-390x844] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (414ms)
+  ✓  2 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (457ms)
+  ✓  4 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (367ms)
+
+  4 passed (1.6s)

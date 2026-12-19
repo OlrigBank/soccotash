@@ -1,0 +1,32 @@
+
+> olrigbank-web@0.1.0 check
+> npm --prefix site run check
+
+
+> olrigbank-web-site@0.1.0 check
+> astro check
+
+13:45:30 [@astrojs/node] Enabling sessions with filesystem storage
+13:45:31 [content] Syncing content
+13:45:31 [content] Synced content
+13:45:31 [types] Generated 590ms
+13:45:31 [check] Getting diagnostics for Astro files in /home/bryan/WebstormProjects/soccotash/site...
+[96msrc/pages/admin/login.astro[0m:[93m16[0m:[93m9[0m - [93mwarning[0m[90m ts(6133): [0m'safeReturn' is declared but its value is never read.
+
+[7m16[0m   const safeReturn = requested.startsWith('/admin/') || requested === '/admin' ? requested : '/admin/';
+[7m  [0m [93m        ~~~~~~~~~~[0m
+
+[96msrc/pages/admin/bookings/new/index.astro[0m:[93m15[0m:[93m11[0m - [93mwarning[0m[90m ts(6133): [0m'booking' is declared but its value is never read.
+
+[7m15[0m     const booking = await createAdminBooking(form, Astro.locals.adminUser.id);
+[7m  [0m [93m          ~~~~~~~[0m
+
+[96msrc/pages/admin/local-guide/index.astro[0m:[93m56[0m:[93m22[0m - [93mwarning[0m[90m ts(2570): [0mCould not find name 'initialWorkspaceVersion'. Did you mean 'workspaceVersion'?
+
+[7m56[0m let workspaceVersion=initialWorkspaceVersion;const message=document.querySelector('#guide-message');const show=(text,error=false)=>{if(message instanceof HTMLElement){message.hidden=false;message.textContent=text;message.className=`admin-alert ${error?'admin-alert--error':''}`;message.focus()}};
+[7m  [0m [93m                     ~~~~~~~~~~~~~~~~~~~~~~~[0m
+
+Result (429 files):
+- 0 errors
+- 0 warnings
+- 3 hints

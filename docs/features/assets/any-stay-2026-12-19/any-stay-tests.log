@@ -1,0 +1,126 @@
+
+> olrigbank-web@0.1.0 test:any-stay
+> node --experimental-strip-types site/tests/booking-lifecycle/any-stay-contract.test.ts && node --experimental-strip-types site/tests/pricing/minimum-stay.test.ts && playwright test --config=playwright.any-stay.config.ts
+
+✔ only coherent checked comparisons can enable dates and quote choices (1.30368ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6.644573
+✔ published Cottage restriction supersedes the two-night configuration and matches quote evaluation (4.128935ms)
+✔ the configuration remains a lower bound and applies without a published plan (0.20221ms)
+✔ date, listing, lead time, channel and rate-plan conditions match the quote engine (0.318417ms)
+✔ stay-length conditions are evaluated for each candidate rather than taking the largest configured minimum (1.279831ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12.295779
+
+Running 64 tests using 4 workers
+
+(node:136100) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136093) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136092) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136099) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 [phone-320x800] › tests/any-stay/any-stay.spec.ts:79:1 › published party and pet policies filter candidates and date-dependent minimum rules apply (748ms)
+  ✓   2 [phone-320x800] › tests/any-stay/any-stay.spec.ts:60:1 › a short range remains available through other stays while the Cottage explains its longer minimum (874ms)
+  ✓   1 [phone-320x800] › tests/any-stay/any-stay.spec.ts:68:1 › one stay must cover the entire range; availability cannot be stitched between the house and Cottage (1.3s)
+  ✓   3 [phone-320x800] › tests/any-stay/any-stay.spec.ts:23:1 › date-first comparison shows all three minima, checked totals and review requirements before an explicit choice (1.7s)
+  ✓   5 [phone-320x800] › tests/any-stay/any-stay.spec.ts:91:1 › changing the party refreshes matches without choosing a stay or changing dates (1.2s)
+  ✓   6 [phone-320x800] › tests/any-stay/any-stay.spec.ts:104:1 › closing, reopening and restoring Any stay preserves dates without confirming a quote (1.4s)
+  ✓   8 [phone-320x800] › tests/any-stay/any-stay.spec.ts:135:1 › known matches remain selectable when one stay is unknown, and retry refreshes the comparison (733ms)
+  ✓  10 [phone-320x800] › tests/any-stay/any-stay.spec.ts:171:1 › invalid dates, invalid party counts, cross-origin requests and unowned booking references are rejected (207ms)
+  ✓   7 [phone-320x800] › tests/any-stay/any-stay.spec.ts:118:1 › listing defaults remain specific, and Any stay can be explicitly selected and restored there (1.6s)
+  ✓   9 [phone-320x800] › tests/any-stay/any-stay.spec.ts:154:1 › failed checks expose retry without stale prices, and a known empty result offers Bespoke separately (1.0s)
+  ✓  13 [phone-320x800] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (188ms)
+  ✓  11 [phone-320x800] › tests/any-stay/any-stay.spec.ts:182:3 › touch selection › a matching stay can be chosen by touch and preserves the party (625ms)
+  ✓  12 [phone-320x800] › tests/any-stay/any-stay.spec.ts:192:1 › obsolete Any stay responses cannot replace a subsequently chosen specific stay (684ms)
+  ✓  14 [phone-320x800] › tests/any-stay/any-stay.spec.ts:230:1 › only the authenticated owner can exclude an editable booking from the comparison (267ms)
+  ✓  15 [phone-320x800] › tests/any-stay/any-stay.spec.ts:241:1 › malformed comparisons cannot expose stale totals or selectable dates (437ms)
+  ✓  16 [phone-320x800] › tests/any-stay/any-stay.spec.ts:249:1 › a network failure shows a useful retry message and recovers without stale totals (583ms)
+(node:136594) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136604) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136615) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:136633) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  18 [phone-390x844] › tests/any-stay/any-stay.spec.ts:60:1 › a short range remains available through other stays while the Cottage explains its longer minimum (886ms)
+  ✓  20 [phone-390x844] › tests/any-stay/any-stay.spec.ts:79:1 › published party and pet policies filter candidates and date-dependent minimum rules apply (655ms)
+  ✓  19 [phone-390x844] › tests/any-stay/any-stay.spec.ts:68:1 › one stay must cover the entire range; availability cannot be stitched between the house and Cottage (1.2s)
+  ✓  17 [phone-390x844] › tests/any-stay/any-stay.spec.ts:23:1 › date-first comparison shows all three minima, checked totals and review requirements before an explicit choice (1.8s)
+  ✓  21 [phone-390x844] › tests/any-stay/any-stay.spec.ts:91:1 › changing the party refreshes matches without choosing a stay or changing dates (1.2s)
+  ✓  24 [phone-390x844] › tests/any-stay/any-stay.spec.ts:135:1 › known matches remain selectable when one stay is unknown, and retry refreshes the comparison (910ms)
+  ✓  22 [phone-390x844] › tests/any-stay/any-stay.spec.ts:104:1 › closing, reopening and restoring Any stay preserves dates without confirming a quote (1.5s)
+  ✓  26 [phone-390x844] › tests/any-stay/any-stay.spec.ts:171:1 › invalid dates, invalid party counts, cross-origin requests and unowned booking references are rejected (186ms)
+  ✓  25 [phone-390x844] › tests/any-stay/any-stay.spec.ts:154:1 › failed checks expose retry without stale prices, and a known empty result offers Bespoke separately (1.1s)
+  ✓  23 [phone-390x844] › tests/any-stay/any-stay.spec.ts:118:1 › listing defaults remain specific, and Any stay can be explicitly selected and restored there (2.0s)
+  ✓  27 [phone-390x844] › tests/any-stay/any-stay.spec.ts:182:3 › touch selection › a matching stay can be chosen by touch and preserves the party (646ms)
+  ✓  29 [phone-390x844] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (219ms)
+  ✓  28 [phone-390x844] › tests/any-stay/any-stay.spec.ts:192:1 › obsolete Any stay responses cannot replace a subsequently chosen specific stay (778ms)
+  ✓  30 [phone-390x844] › tests/any-stay/any-stay.spec.ts:230:1 › only the authenticated owner can exclude an editable booking from the comparison (254ms)
+  ✓  31 [phone-390x844] › tests/any-stay/any-stay.spec.ts:241:1 › malformed comparisons cannot expose stale totals or selectable dates (443ms)
+  ✓  32 [phone-390x844] › tests/any-stay/any-stay.spec.ts:249:1 › a network failure shows a useful retry message and recovers without stale totals (579ms)
+(node:137156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137168) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137179) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  34 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:60:1 › a short range remains available through other stays while the Cottage explains its longer minimum (712ms)
+  ✓  36 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:79:1 › published party and pet policies filter candidates and date-dependent minimum rules apply (409ms)
+  ✓  35 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:68:1 › one stay must cover the entire range; availability cannot be stitched between the house and Cottage (906ms)
+  ✓  33 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:23:1 › date-first comparison shows all three minima, checked totals and review requirements before an explicit choice (1.5s)
+  ✓  37 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:91:1 › changing the party refreshes matches without choosing a stay or changing dates (1.3s)
+  ✓  40 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:135:1 › known matches remain selectable when one stay is unknown, and retry refreshes the comparison (812ms)
+  ✓  38 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:104:1 › closing, reopening and restoring Any stay preserves dates without confirming a quote (1.4s)
+  ✓  42 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:171:1 › invalid dates, invalid party counts, cross-origin requests and unowned booking references are rejected (189ms)
+  ✓  43 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:182:3 › touch selection › a matching stay can be chosen by touch and preserves the party (700ms)
+  ✓  39 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:118:1 › listing defaults remain specific, and Any stay can be explicitly selected and restored there (2.0s)
+  ✓  41 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:154:1 › failed checks expose retry without stale prices, and a known empty result offers Bespoke separately (1.1s)
+  ✓  44 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:192:1 › obsolete Any stay responses cannot replace a subsequently chosen specific stay (776ms)
+  ✓  45 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (260ms)
+  ✓  46 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:230:1 › only the authenticated owner can exclude an editable booking from the comparison (285ms)
+  ✓  47 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:241:1 › malformed comparisons cannot expose stale totals or selectable dates (476ms)
+  ✓  48 [tablet-768x1024] › tests/any-stay/any-stay.spec.ts:249:1 › a network failure shows a useful retry message and recovers without stale totals (596ms)
+(node:137655) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137662) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137675) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:137689) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  50 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:60:1 › a short range remains available through other stays while the Cottage explains its longer minimum (689ms)
+  ✓  52 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:79:1 › published party and pet policies filter candidates and date-dependent minimum rules apply (447ms)
+  ✓  51 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:68:1 › one stay must cover the entire range; availability cannot be stitched between the house and Cottage (902ms)
+  ✓  49 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:23:1 › date-first comparison shows all three minima, checked totals and review requirements before an explicit choice (1.6s)
+  ✓  53 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:91:1 › changing the party refreshes matches without choosing a stay or changing dates (1.1s)
+  ✓  56 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:135:1 › known matches remain selectable when one stay is unknown, and retry refreshes the comparison (883ms)
+  ✓  54 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:104:1 › closing, reopening and restoring Any stay preserves dates without confirming a quote (1.5s)
+  ✓  58 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:171:1 › invalid dates, invalid party counts, cross-origin requests and unowned booking references are rejected (210ms)
+  ✓  57 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:154:1 › failed checks expose retry without stale prices, and a known empty result offers Bespoke separately (1.0s)
+  ✓  59 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:182:3 › touch selection › a matching stay can be chosen by touch and preserves the party (695ms)
+  ✓  61 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:217:1 › maximum-stay and allowed arrival/departure rules use the same decisions as individual quotes (221ms)
+  ✓  55 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:118:1 › listing defaults remain specific, and Any stay can be explicitly selected and restored there (2.0s)
+  ✓  60 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:192:1 › obsolete Any stay responses cannot replace a subsequently chosen specific stay (731ms)
+  ✓  62 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:230:1 › only the authenticated owner can exclude an editable booking from the comparison (290ms)
+  ✓  63 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:241:1 › malformed comparisons cannot expose stale totals or selectable dates (451ms)
+  ✓  64 [desktop-1440x900] › tests/any-stay/any-stay.spec.ts:249:1 › a network failure shows a useful retry message and recovers without stale totals (557ms)
+
+  64 passed (17.9s)
