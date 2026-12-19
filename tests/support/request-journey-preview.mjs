@@ -3,7 +3,7 @@ import { fixtureCardProvider } from './fixture-card-provider.mjs';
 const simulatedCard = process.env.REQUEST_PREVIEW_SIMULATE_CARD === 'yes';
 const publicJourney = process.env.REQUEST_PREVIEW_PUBLIC_JOURNEY === 'yes';
 const mailbox = new Map();
-const port = publicJourney ? 8087 : simulatedCard ? 8086 : 8085;
+const port = publicJourney ? Number(process.env.PUBLIC_JOURNEY_PREVIEW_PORT || 8087) : simulatedCard ? 8086 : 8085;
 const origin = `http://127.0.0.1:${port}`;
 const provider = simulatedCard ? fixtureCardProvider(origin) : null;
 import { randomBytes, createHash } from 'node:crypto';

@@ -54,3 +54,9 @@ Exercised a real empty result, separate Bespoke exploration, a real offline requ
 Corrected a visible-label/accessibility-name mismatch found by the first audit, then repeated the audits. Final mobile navigation and desktop snapshot Lighthouse reports have accessibility, best practices, SEO and agentic browsing all **100**, with no failed audits. The exposed categories do not include a performance score, so no performance score is claimed.
 
 Reports, screenshots and logs are in [the evidence directory](assets/any-stay-2026-12-19/). All verification used disposable local data and non-notifying previews. Live inventory, real customer accounts and external payment/notification services were not exercised. Deployment remains separate.
+
+## PR #207 CI follow-up
+
+The initial remote checks passed except the public booking journey: its generic-entry tests still expected automatic stay selection. Updated that journey to choose a priced Cottage match explicitly, assert that comparison stays open until selection, and retain the specific-stay path from the Cottage listing. All nine complete journeys passed locally at 390×844, 768×1024 and 1440×900, including verification, payment navigation and booking resumption.
+
+The preview and Playwright configuration accept `PUBLIC_JOURNEY_PREVIEW_PORT` (default 8087), allowing an isolated fixture port when a development server already occupies the default. Verified with `PUBLIC_JOURNEY_PREVIEW_PORT=8097 CI=true npm run test:public-booking-journey`. No rendered UI or production booking behaviour changed in this follow-up; no additional Chrome DevTools or Lighthouse audit was needed.
